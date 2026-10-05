@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 激活页面：权限兼容层 -->
+    <string name="activation_title">权限兼容层</string>
+    <string name="activation_hint">两个兼容层都已内置在本应用中，可以同时激活，也可以在同一个页面里取消激活。</string>
+    <string name="activation_shizuku">Shizuku 兼容层</string>
+    <string name="activation_shizuku_summary">内置 shell 服务端，激活后本应用自己持有 ADB 身份</string>
+    <string name="activation_dhizuku">Dhizuku 兼容层</string>
+    <string name="activation_dhizuku_summary">把本应用设为设备拥有者，再对外提供 device owner 能力</string>
+    <string name="activation_activate">激活</string>
+    <string name="activation_deactivate">取消激活</string>
+    <string name="activation_activate_owner">激活设备所有者</string>
+    <string name="activation_refresh">刷新</string>
+    <string name="activation_copy_command">复制命令</string>
+    <string name="activation_adb_hint">在电脑上执行一次（或使用 root）：</string>
+    <string name="activation_owner_blocked">激活被系统拒绝，请逐项检查后重试：</string>
+    <string name="activation_state_shizuku_active">已激活 · 当前身份 uid=%1$d</string>
+    <string name="activation_state_shizuku_ready">已就绪 · 等待连接</string>
+    <string name="activation_state_shizuku_idle">未激活 · 需要一次 ADB 启动内置服务端</string>
+    <string name="activation_state_owner_active">已激活 · 本应用是设备拥有者</string>
+    <string name="activation_state_owner_idle">未激活 · 点击后才会执行激活命令</string>
+</resources>

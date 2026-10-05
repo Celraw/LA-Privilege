@@ -1,11 +1,24 @@
+# IDE
 .idea
 .vscode
-CLAUDE.md
-AGENTS.md
+*.iml
+
+# OS
 .DS_Store
-/target
-.cargo/config.toml
+
+# Android / Gradle
+build/
+.gradle/
+.kotlin/
+local.properties
+captures/
+*.jks
+sign.properties
+
+# Python / Node leftovers
 __pycache__
-/dist
-/repack-config.json
-/userspace/ksud/.lkm_image_bootstrap.o
+node_modules/
+
+# Local reference checkouts of the upstream projects (Shizuku / Dhizuku / Shizuku-API).
+# They are separate git repositories kept for diffing only; never commit them here.
+.upstream/

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Activation sheet: privilege compatibility layers -->
+    <string name="activation_title">Privilege layers</string>
+    <string name="activation_hint">Both layers are built into this app. They can be active at the same time, and each one can be deactivated again from this same sheet.</string>
+    <string name="activation_shizuku">Shizuku layer</string>
+    <string name="activation_shizuku_summary">Built-in shell server; once activated this app holds the ADB identity itself</string>
+    <string name="activation_dhizuku">Dhizuku layer</string>
+    <string name="activation_dhizuku_summary">Makes this app the device owner and hands that privilege to other apps</string>
+    <string name="activation_activate">Activate</string>
+    <string name="activation_deactivate">Deactivate</string>
+    <string name="activation_activate_owner">Activate device owner</string>
+    <string name="activation_refresh">Refresh</string>
+    <string name="activation_copy_command">Copy command</string>
+    <string name="activation_adb_hint">Run this once from a computer (or use root):</string>
+    <string name="activation_owner_blocked">Android refused the activation. Check each item below, then retry:</string>
+    <string name="activation_state_shizuku_active">Active · current identity uid=%1$d</string>
+    <string name="activation_state_shizuku_ready">Ready · waiting for connection</string>
+    <string name="activation_state_shizuku_idle">Inactive · needs one ADB start of the built-in server</string>
+    <string name="activation_state_owner_active">Active · this app is the device owner</string>
+    <string name="activation_state_owner_idle">Inactive · the command runs only after you tap activate</string>
+</resources>

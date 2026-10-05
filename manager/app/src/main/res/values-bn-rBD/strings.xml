@@ -59,4 +59,5 @@
     <string name="require_manager_version">ম্যানেজার আপডেট করা প্রয়োজন।</string>
     <string name="require_kernel_version">কার্নেল আপডেট করা প্রয়োজন। ইনস্টল করতে চাপুন।</string>
     <string name="require_kernel_version_gki">কার্নেল আপডেট করা প্রয়োজন।</string>
+    <string name="granted_apps">Granted Apps</string>
 </resources>

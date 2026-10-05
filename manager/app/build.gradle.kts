@@ -8,12 +8,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.lsplugin.apksign)
     alias(libs.plugins.protobuf)
+    alias(libs.plugins.rikka.refine)
     id("kotlin-parcelize")
 }
 
 val androidCompileSdkVersion = rootProject.extra["androidCompileSdkVersion"] as Int
 val androidCompileSdkVersionMinor = rootProject.extra["androidCompileSdkVersionMinor"] as Int
-val androidCompileNdkVersion = rootProject.extra["androidCompileNdkVersion"] as String
 val androidBuildToolsVersion = rootProject.extra["androidBuildToolsVersion"] as String
 val androidMinSdkVersion = rootProject.extra["androidMinSdkVersion"] as Int
 val androidTargetSdkVersion = rootProject.extra["androidTargetSdkVersion"] as Int
@@ -22,11 +22,8 @@ val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"]
 val managerVersionCode = rootProject.extra["managerVersionCode"] as Int
 val managerVersionName = rootProject.extra["managerVersionName"] as String
 
-val isPrBuild = project.findProperty("IS_PR_BUILD")?.toString()?.toBoolean() ?: false
-val defaultManagerPackageName = if (isPrBuild) "me.weishu.kernelsu.pr" else "me.weishu.kernelsu"
-val defaultManagerName = if (isPrBuild) "KernelSU PR" else "KernelSU"
-val managerPackageName = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: defaultManagerPackageName
-val managerName = project.findProperty("KSU_NAME")?.toString() ?: defaultManagerName
+val managerPackageName = project.findProperty("LATOOLS_PACKAGE_NAME")?.toString() ?: "com.latools.privilege"
+val managerName = project.findProperty("LATOOLS_NAME")?.toString() ?: "LA Privilege"
 
 apksign {
     storeFileProperty = "KEYSTORE_FILE"
@@ -53,50 +50,17 @@ protobuf {
     }
 }
 
-val baseCFlags = listOf(
-    "-Wall", "-Qunused-arguments", "-fvisibility=hidden", "-fvisibility-inlines-hidden",
-    "-fno-exceptions", "-fno-stack-protector", "-fomit-frame-pointer",
-    "-Wno-builtin-macro-redefined", "-Wno-unused-value", "-D__FILE__=__FILE_NAME__"
-)
-val baseCppFlags = baseCFlags + "-fno-rtti"
-
 android {
-    namespace = "me.weishu.kernelsu"
+    namespace = "com.latools.privilege"
 
     buildTypes {
         debug {
-            externalNativeBuild {
-                cmake {
-                    arguments += listOf("-DCMAKE_CXX_FLAGS_DEBUG=-Og", "-DCMAKE_C_FLAGS_DEBUG=-Og")
-                }
-            }
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             vcsInfo.include = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            externalNativeBuild {
-                cmake {
-                    arguments += "-DDEBUG_SYMBOLS_PATH=${layout.buildDirectory.get().asFile.absolutePath}/symbols"
-                    arguments += "-DCMAKE_BUILD_TYPE=Release"
-
-                    val releaseFlags = listOf(
-                        "-flto", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
-                        "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wl,--exclude-libs,ALL"
-                    )
-                    val configFlags = listOf("-Oz", "-DNDEBUG").joinToString(" ")
-
-                    cppFlags += releaseFlags
-                    cFlags += releaseFlags
-
-                    arguments += listOf(
-                        "-DCMAKE_CXX_FLAGS_RELEASE=$configFlags",
-                        "-DCMAKE_C_FLAGS_RELEASE=$configFlags",
-                        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,--icf=all -s -Wl,--hash-style=sysv -Wl,-z,norelro"
-                    )
-                }
-            }
         }
     }
 
@@ -105,22 +69,14 @@ android {
         buildConfig = true
         resValues = true
         compose = true
-        prefab = true
     }
 
     packaging {
         dex {
             useLegacyPackaging = true
         }
-        jniLibs {
-            useLegacyPackaging = true
-            excludes += "lib/*/libandroidx.graphics.path.so"
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
 
@@ -132,6 +88,7 @@ android {
     androidResources {
         generateLocaleConfig = true
     }
+
     compileSdk {
         version =
             release(androidCompileSdkVersion) {
@@ -139,7 +96,6 @@ android {
             }
     }
     buildToolsVersion = androidBuildToolsVersion
-    ndkVersion = androidCompileNdkVersion
 
     defaultConfig {
         minSdk = androidMinSdkVersion
@@ -148,25 +104,20 @@ android {
         versionName = managerVersionName
         applicationId = managerPackageName
 
-        buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
         resValue("string", "app_name", managerName)
 
-        externalNativeBuild {
-            cmake {
-                arguments += "-DANDROID_STL=none"
-                cFlags += baseCFlags + "-std=c2x"
-                cppFlags += baseCppFlags + "-std=c++2b"
-            }
-        }
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64", "riscv64")
-        }
+        // The vendored shell server is launched through app_process + CLASSPATH,
+        // which only reads the primary dex, so its classes must stay there.
+        multiDexKeepProguard = file("multidex-keep.pro")
     }
 
     lint {
         abortOnError = true
         checkReleaseBuilds = false
+        // Community translations are incomplete for a few locales (Burmese,
+        // Tagalog, ...). Missing entries simply fall back to the default
+        // English resources, so this must not fail the build.
+        disable += "MissingTranslation"
     }
 
     compileOptions {
@@ -205,9 +156,16 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigationevent.compose)
 
-    implementation(libs.com.github.topjohnwu.libsu.core)
-    implementation(libs.com.github.topjohnwu.libsu.service)
-    implementation(libs.com.github.topjohnwu.libsu.io)
+    // Self-hosted privilege server. The Shizuku client *and* server sources are
+    // vendored into this module (rikka.shizuku.* / moe.shizuku.*), so the app
+    // hands out privilege on its own — activated once over ADB or root — with
+    // no third-party app required.
+    implementation(libs.dhizuku.api)
+    implementation(libs.rikka.hidden.compat)
+    compileOnly(libs.rikka.hidden.stub)
+    implementation(libs.rikka.refine.runtime)
+    compileOnly(libs.rikka.refine.annotation)
+    implementation(libs.gson)
 
     implementation(libs.dev.rikka.rikkax.parcelablelist)
 
@@ -220,8 +178,6 @@ dependencies {
     implementation(libs.commonmark.ext.task.list.items)
 
     implementation(libs.androidx.webkit)
-
-    implementation(libs.lsposed.cxx)
 
     implementation(libs.hiddenapibypass)
 
@@ -238,6 +194,7 @@ dependencies {
 
     implementation(libs.appiconloader)
 
+    // Boot image inspection helpers (module/boot tooling in core/tasks).
     implementation(libs.commons.compress)
     implementation(libs.xz)
     implementation(libs.protobuf.kotlin.lite)

@@ -45,4 +45,5 @@
     <string name="require_manager_version">Pengurus perlu dikemas kini.</string>
     <string name="require_kernel_version">Kernel perlu dikemas kini. Ketik untuk memasang.</string>
     <string name="require_kernel_version_gki">Kernel perlu dikemas kini.</string>
+    <string name="granted_apps">Granted Apps</string>
 </resources>
