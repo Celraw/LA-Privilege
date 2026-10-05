@@ -129,6 +129,22 @@
     <string name="home_backend_role_shizuku">以 ADB shell 身份执行命令（uid %1$d）</string>
     <string name="home_backend_role_dhizuku">以设备所有者身份执行命令（uid %1$d）</string>
     <string name="home_backend_role_none">尚未连接任何权限提供方</string>
+
+    <!-- ADB 无线调试配对 -->
+    <string name="adb_pairing_channel">ADB 配对</string>
+    <string name="adb_pairing_succeed_title">配对成功</string>
+    <string name="adb_pairing_succeed_text">已与无线调试完成配对</string>
+    <string name="adb_pairing_failed_title">配对失败</string>
+    <string name="adb_pairing_cannot_connect_port">无法连接该端口</string>
+    <string name="adb_pairing_code_wrong">配对码错误</string>
+    <string name="adb_pairing_key_store_error">无法保存 ADB 密钥</string>
+    <string name="adb_pairing_stop_searching">停止搜索</string>
+    <string name="adb_pairing_retry">重试</string>
+    <string name="adb_pairing_code_hint">配对码</string>
+    <string name="adb_pairing_input_code">请输入配对码</string>
+    <string name="adb_pairing_searching">正在搜索配对服务</string>
+    <string name="adb_pairing_service_found">已找到配对服务</string>
+    <string name="adb_pairing_working">正在配对…</string>
     <string name="module_changelog">更新日志</string>
     <string name="settings_profile_template">App Profile 模板</string>
     <string name="settings_profile_template_summary">管理本地和在线的 App Profile 模板</string>

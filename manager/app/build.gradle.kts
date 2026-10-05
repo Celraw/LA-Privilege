@@ -53,6 +53,17 @@ protobuf {
 android {
     namespace = "com.latools.privilege"
 
+    // The ADB wireless-debugging pairing primitives (SPAKE2/HKDF) are C++.
+    ndkPath = "D:/Users/a1234/Desktop/android-ndk-r30"
+    ndkVersion = "30.0.16248370"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/jni/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     buildTypes {
         debug {
         }
@@ -69,6 +80,8 @@ android {
         buildConfig = true
         resValues = true
         compose = true
+        // Exposes the prebuilt BoringSSL package to CMake through Prefab.
+        prefab = true
     }
 
     packaging {
@@ -109,6 +122,12 @@ android {
         // The vendored shell server is launched through app_process + CLASSPATH,
         // which only reads the primary dex, so its classes must stay there.
         multiDexKeepProguard = file("multidex-keep.pro")
+
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_static"
+            }
+        }
     }
 
     lint {
@@ -180,6 +199,12 @@ dependencies {
     implementation(libs.androidx.webkit)
 
     implementation(libs.hiddenapibypass)
+
+    // BouncyCastle builds the ADB key certificate (Shizuku uses the same).
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+
+    // Prebuilt BoringSSL, used by the ADB pairing native library.
+    implementation("io.github.vvb2060.ndk:boringssl:20250114")
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.icons)

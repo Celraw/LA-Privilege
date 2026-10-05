@@ -144,6 +144,22 @@
     <string name="home_backend_role_shizuku">Runs commands as the ADB shell (uid %1$d)</string>
     <string name="home_backend_role_dhizuku">Runs commands as the device owner (uid %1$d)</string>
     <string name="home_backend_role_none">No privilege provider is connected yet</string>
+
+    <!-- ADB wireless-debugging pairing (starter ported from Shizuku) -->
+    <string name="adb_pairing_channel">ADB pairing</string>
+    <string name="adb_pairing_succeed_title">Paired</string>
+    <string name="adb_pairing_succeed_text">Wireless debugging is paired</string>
+    <string name="adb_pairing_failed_title">Pairing failed</string>
+    <string name="adb_pairing_cannot_connect_port">Cannot connect to that port</string>
+    <string name="adb_pairing_code_wrong">Wrong pairing code</string>
+    <string name="adb_pairing_key_store_error">Cannot store the ADB key</string>
+    <string name="adb_pairing_stop_searching">Stop searching</string>
+    <string name="adb_pairing_retry">Retry</string>
+    <string name="adb_pairing_code_hint">Pairing code</string>
+    <string name="adb_pairing_input_code">Enter the pairing code</string>
+    <string name="adb_pairing_searching">Searching for the pairing service</string>
+    <string name="adb_pairing_service_found">Pairing service found</string>
+    <string name="adb_pairing_working">Pairing\u2026</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_profile_template">App Profile template</string>
     <string name="settings_profile_template_summary">Manage local and online template of App Profile.</string>

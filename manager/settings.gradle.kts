@@ -15,6 +15,9 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io")
+        // Maven Central is not reachable from every network; this mirror serves
+        // the same coordinates, including the ADB pairing native library.
+        maven("https://maven.aliyun.com/repository/public")
     }
 }
 

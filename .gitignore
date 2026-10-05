@@ -22,3 +22,6 @@ node_modules/
 # Local reference checkouts of the upstream projects (Shizuku / Dhizuku / Shizuku-API).
 # They are separate git repositories kept for diffing only; never commit them here.
 .upstream/
+
+# Native build scratch
+.cxx/
