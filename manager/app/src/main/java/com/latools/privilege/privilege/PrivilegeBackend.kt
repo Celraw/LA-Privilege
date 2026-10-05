@@ -17,5 +17,27 @@ enum class PrivilegeBackend(val id: String, val displayName: String) {
     companion object {
         fun fromId(id: String?): PrivilegeBackend =
             entries.firstOrNull { it.id == id } ?: NONE
+
+        /** Shizuku's API permission; the older alias is still in use. */
+        private val SHIZUKU_PERMISSIONS = setOf(
+            "moe.shizuku.manager.permission.API_V23",
+            "moe.shizuku.manager.permission.API",
+        )
+
+        /** Dhizuku's API permission. */
+        private const val DHIZUKU_PERMISSION = "com.rosan.dhizuku.permission.API"
+
+        /**
+         * The backends an app declares by requesting the matching API
+         * permission. These are the only ones it can ever be granted, so an app
+         * that only asks for Dhizuku never shows a Shizuku switch.
+         */
+        fun declaredBy(requestedPermissions: Collection<String>?): Set<PrivilegeBackend> {
+            val requested = requestedPermissions ?: return emptySet()
+            return buildSet {
+                if (requested.any { it in SHIZUKU_PERMISSIONS }) add(SHIZUKU)
+                if (DHIZUKU_PERMISSION in requested) add(DHIZUKU)
+            }
+        }
     }
 }

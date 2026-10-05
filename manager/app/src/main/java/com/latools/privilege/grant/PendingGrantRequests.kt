@@ -1,6 +1,7 @@
 package com.latools.privilege.grant
 
 import com.latools.privilege.IPrivilegeCallback
+import com.latools.privilege.privilege.PrivilegeBackend
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,8 @@ data class PendingGrant(
     val uid: Int,
     val packageName: String,
     val label: String,
+    /** The backends the requester declares; those are what can be granted. */
+    val backends: Set<PrivilegeBackend>,
     val callback: IPrivilegeCallback?,
 )
 
@@ -42,9 +45,15 @@ object PendingGrantRequests {
         return true
     }
 
-    fun add(uid: Int, packageName: String, label: String, callback: IPrivilegeCallback?) {
+    fun add(
+        uid: Int,
+        packageName: String,
+        label: String,
+        backends: Set<PrivilegeBackend>,
+        callback: IPrivilegeCallback?,
+    ) {
         _requests.value = _requests.value.filterNot { it.uid == uid } +
-            PendingGrant(uid, packageName, label, callback)
+            PendingGrant(uid, packageName, label, backends, callback)
     }
 
     fun remove(uid: Int): PendingGrant? {

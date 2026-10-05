@@ -16,7 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.latools.privilege.R
 import com.latools.privilege.grant.PendingGrant
 import com.latools.privilege.grant.PendingGrantRequests
-import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.server.GrantRequestNotifier
 import com.latools.privilege.ui.LocalUiMode
@@ -61,7 +60,11 @@ fun GrantRequestHost() {
  */
 internal fun resolveGrantRequest(context: Context, request: PendingGrant, granted: Boolean) {
     if (granted) {
-        PrivilegeManager.grantApp(request.uid, request.packageName, request.label)
+        // Grant exactly the backends the app declared - an app that only asks
+        // for one of them never ends up holding the other.
+        request.backends.forEach { backend ->
+            PrivilegeManager.grantApp(request.uid, request.packageName, request.label, backend)
+        }
     }
     PendingGrantRequests.resolve(request.uid, granted)
     GrantRequestNotifier.cancel(context)
@@ -74,16 +77,6 @@ internal fun resolveGrantRequest(context: Context, request: PendingGrant, grante
         Toast.LENGTH_SHORT,
     ).show()
 }
-
-/** Human readable name of the backend the granted privilege would come from. */
-@Composable
-internal fun backendLabelOf(backend: PrivilegeBackend): String = stringResource(
-    when (backend) {
-        PrivilegeBackend.SHIZUKU -> R.string.grant_request_backend_shizuku
-        PrivilegeBackend.DHIZUKU -> R.string.grant_request_backend_dhizuku
-        PrivilegeBackend.NONE -> R.string.grant_request_backend_none
-    }
-)
 
 /** Resolve the requesting package to an [ApplicationInfo] so we can draw its icon. */
 @Composable

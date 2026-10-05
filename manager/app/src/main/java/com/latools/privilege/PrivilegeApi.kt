@@ -9,6 +9,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import com.latools.privilege.PrivilegeApi.Profile.RootProfileFlag
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilegeApp
 
@@ -87,10 +88,13 @@ object PrivilegeApi {
     fun getAppProfile(key: String?, uid: Int): Profile {
         val resolvedUid = if (uid > 0) uid else resolveUid(key.orEmpty())
         val record = PrivilegeManager.grantedApps().firstOrNull { it.uid == resolvedUid }
+        val backends = record?.backends.orEmpty()
         return Profile(
             name = key ?: record?.packageName.orEmpty(),
             currentUid = if (resolvedUid > 0) resolvedUid else 0,
-            allowSu = record != null,
+            allowSu = backends.isNotEmpty(),
+            allowShizuku = PrivilegeBackend.SHIZUKU in backends,
+            allowDhizuku = PrivilegeBackend.DHIZUKU in backends,
         )
     }
 
@@ -99,14 +103,25 @@ object PrivilegeApi {
         val uid = if (profile.currentUid > 0) profile.currentUid else resolveUid(profile.name)
         if (uid <= 0) return false
 
-        return if (profile.allowSu) {
-            val (packageName, label) = PrivilegeManager.describeUid(uid)
-            PrivilegeManager.grantApp(uid, packageName.ifBlank { profile.name }, label)
-            true
-        } else {
-            PrivilegeManager.revokeApp(uid)
-            true
+        val (packageName, label) = PrivilegeManager.describeUid(uid)
+        val resolvedName = packageName.ifBlank { profile.name }
+
+        // An app can only ever hold the backends it declares, so reconcile
+        // against those instead of trusting the incoming flags one by one.
+        val declared = PrivilegeManager.declaredBackends(resolvedName)
+        declared.forEach { backend ->
+            val wanted = when (backend) {
+                PrivilegeBackend.SHIZUKU -> profile.allowShizuku
+                PrivilegeBackend.DHIZUKU -> profile.allowDhizuku
+                PrivilegeBackend.NONE -> false
+            }
+            if (wanted) {
+                PrivilegeManager.grantApp(uid, resolvedName, label, backend)
+            } else {
+                PrivilegeManager.revokeApp(uid, backend)
+            }
         }
+        return true
     }
 
     fun getUserName(uid: Int): String? = runCatching {
@@ -181,6 +196,11 @@ object PrivilegeApi {
 
         // if this is true, the app may borrow this module's privilege
         val allowSu: Boolean = false,
+
+        // Per-backend grants. allowSu stays as the "holds anything at all"
+        // summary; these two are what the switches actually drive.
+        val allowShizuku: Boolean = false,
+        val allowDhizuku: Boolean = false,
 
         // these are used for root profile
         val rootUseDefault: Boolean = true,

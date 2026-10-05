@@ -20,6 +20,7 @@ import com.latools.privilege.data.repository.SettingsRepositoryImpl
 import com.latools.privilege.data.repository.SuperUserRepository
 import com.latools.privilege.data.repository.SuperUserRepositoryImpl
 import com.latools.privilege.privilegeApp
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.SearchStatus
 import com.latools.privilege.ui.screen.superuser.GroupedApps
 import com.latools.privilege.ui.screen.superuser.SuperUserUiState
@@ -303,6 +304,13 @@ class SuperUserViewModel(
                 primary = primary,
                 anyAllowSu = sorted.any { it.allowSu },
                 anyCustom = sorted.any { it.hasCustomProfile },
+                grantedBackends = buildSet {
+                    sorted.forEach { app ->
+                        val profile = app.profile ?: return@forEach
+                        if (profile.allowShizuku) add(PrivilegeBackend.SHIZUKU)
+                        if (profile.allowDhizuku) add(PrivilegeBackend.DHIZUKU)
+                    }
+                },
                 shouldUmount = shouldUmount,
                 ownerName = ownerName
             )

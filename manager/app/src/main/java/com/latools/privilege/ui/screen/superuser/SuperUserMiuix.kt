@@ -539,9 +539,9 @@ private fun GroupItem(
     val unmountFg = if (isInDarkTheme) Color.Black.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.8f)
 
     val userId = group.uid / 100000
-    val tags = remember(group.anyAllowSu, group.shouldUmount, group.anyCustom, userId) {
+    val tags = remember(group.grantedBackends, group.shouldUmount, group.anyCustom, userId) {
         buildList {
-            if (group.anyAllowSu) add(StatusMeta("ROOT", rootBg, rootFg))
+            group.grantedBackends.forEach { add(StatusMeta(it.displayName, rootBg, rootFg)) }
             if (group.shouldUmount) add(StatusMeta("UMOUNT", unmountBg, unmountFg))
             if (group.anyCustom) add(StatusMeta("CUSTOM", bg, fg))
             if (userId != 0) add(StatusMeta("USER $userId", bg, fg))

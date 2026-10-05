@@ -3,6 +3,7 @@ package com.latools.privilege.grant
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.latools.privilege.privilege.PrivilegeBackend
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,12 +14,22 @@ data class GrantRecord(
     val label: String,
     val grantedAt: Long,
     val lastUsedAt: Long = 0L,
+    /**
+     * The backends this app may borrow.
+     *
+     * Shizuku and Dhizuku are granted independently, so an app that only
+     * declares one of them can only ever hold that one.
+     */
+    val backends: Set<PrivilegeBackend> = emptySet(),
 )
 
 /**
  * Persisted list of apps the user has authorised to use the central privilege
- * service. Keys are uids because that is what [android.os.Binder.getCallingUid]
- * gives us when another app binds to the exported service.
+ * service.
+ *
+ * Keys are uids because that is what [android.os.Binder.getCallingUid] gives us
+ * when another app binds to the exported service; which backends each record
+ * may use is tracked per record.
  */
 class GrantStore(private val context: Context) {
 
@@ -36,22 +47,57 @@ class GrantStore(private val context: Context) {
                     label = obj.optString("label"),
                     grantedAt = obj.optLong("grantedAt", 0L),
                     lastUsedAt = obj.optLong("lastUsedAt", 0L),
+                    backends = readBackends(obj),
                 )
             }
         }.getOrDefault(emptyList())
     }
 
-    fun isGranted(uid: Int): Boolean = all().any { it.uid == uid }
-
     fun find(uid: Int): GrantRecord? = all().firstOrNull { it.uid == uid }
 
-    fun grant(uid: Int, packageName: String, label: String, now: Long = System.currentTimeMillis()) {
+    fun isGranted(uid: Int, backend: PrivilegeBackend): Boolean =
+        all().any { it.uid == uid && backend in it.backends }
+
+    /** Any backend at all — used by the list to flag an app as authorised. */
+    fun isGranted(uid: Int): Boolean = all().any { it.uid == uid && it.backends.isNotEmpty() }
+
+    /**
+     * Grants [backend] to [uid] while keeping whatever it already held, so
+     * enabling Shizuku never silently revokes Dhizuku.
+     */
+    fun grant(
+        uid: Int,
+        packageName: String,
+        label: String,
+        backend: PrivilegeBackend,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val existing = find(uid)
         val records = all().filterNot { it.uid == uid }.toMutableList()
-        records += GrantRecord(uid, packageName, label, now)
+        records += GrantRecord(
+            uid = uid,
+            packageName = packageName.ifBlank { existing?.packageName.orEmpty() },
+            label = label.ifBlank { existing?.label.orEmpty() },
+            grantedAt = existing?.grantedAt ?: now,
+            lastUsedAt = existing?.lastUsedAt ?: 0L,
+            backends = (existing?.backends ?: emptySet()) + backend,
+        )
         persist(records)
     }
 
-    fun revoke(uid: Int) {
+    /** Revokes [backend]; the record disappears once it holds no backend. */
+    fun revoke(uid: Int, backend: PrivilegeBackend) {
+        val existing = find(uid) ?: return
+        val remaining = existing.backends - backend
+        val records = all().filterNot { it.uid == uid }.toMutableList()
+        if (remaining.isNotEmpty()) {
+            records += existing.copy(backends = remaining)
+        }
+        persist(records)
+    }
+
+    /** Drops the record entirely. */
+    fun revokeAll(uid: Int) {
         persist(all().filterNot { it.uid == uid })
     }
 
@@ -83,6 +129,16 @@ class GrantStore(private val context: Context) {
         return pkg to label
     }
 
+    private fun readBackends(obj: JSONObject): Set<PrivilegeBackend> {
+        val array = obj.optJSONArray("backends") ?: return emptySet()
+        return buildSet {
+            for (index in 0 until array.length()) {
+                val backend = PrivilegeBackend.fromId(array.optString(index))
+                if (backend != PrivilegeBackend.NONE) add(backend)
+            }
+        }
+    }
+
     private fun persist(records: List<GrantRecord>) {
         val array = JSONArray()
         records.forEach { record ->
@@ -93,6 +149,10 @@ class GrantStore(private val context: Context) {
                     put("label", record.label)
                     put("grantedAt", record.grantedAt)
                     put("lastUsedAt", record.lastUsedAt)
+                    put(
+                        "backends",
+                        JSONArray().apply { record.backends.forEach { put(it.id) } },
+                    )
                 }
             )
         }

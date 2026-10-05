@@ -126,9 +126,6 @@
     <string name="grant_request_row_package">Package</string>
     <string name="grant_request_row_uid">UID</string>
     <string name="grant_request_row_backend">Privilege source</string>
-    <string name="grant_request_backend_none">Not connected</string>
-    <string name="grant_request_backend_shizuku">Shizuku (ADB shell)</string>
-    <string name="grant_request_backend_dhizuku">Dhizuku (device owner)</string>
     <string name="grant_request_tip">Allowing lets %1$s run commands as %2$s. Only authorize apps you trust.</string>
     <string name="grant_request_allow">Allow</string>
     <string name="grant_request_deny">Deny</string>

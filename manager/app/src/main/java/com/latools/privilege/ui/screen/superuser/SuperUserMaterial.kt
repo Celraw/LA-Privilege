@@ -485,9 +485,9 @@ private fun GroupItem(
     val otherFg = colorScheme.onTertiary
 
     val userId = group.uid / 100000
-    val tags = remember(group.anyAllowSu, group.shouldUmount, group.anyCustom, userId) {
+    val tags = remember(group.grantedBackends, group.shouldUmount, group.anyCustom, userId) {
         buildList {
-            if (group.anyAllowSu) add(StatusMeta("ROOT", bg, fg))
+            group.grantedBackends.forEach { add(StatusMeta(it.displayName, bg, fg)) }
             if (group.shouldUmount) add(StatusMeta("UMOUNT", umountBg, umountFg))
             if (group.anyCustom) add(StatusMeta("CUSTOM", customBg, customFg))
             if (userId != 0) add(StatusMeta("USER $userId", otherBg, otherFg))

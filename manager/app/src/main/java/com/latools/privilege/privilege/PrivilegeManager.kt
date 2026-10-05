@@ -1,6 +1,8 @@
 package com.latools.privilege.privilege
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Base64
 import android.util.Log
 import com.latools.privilege.grant.GrantRecord
@@ -276,15 +278,26 @@ object PrivilegeManager {
 
     fun grantedApps(): List<GrantRecord> = if (::grants.isInitialized) grants.all() else emptyList()
 
-    fun isGrantedFor(uid: Int): Boolean = if (::grants.isInitialized) grants.isGranted(uid) else false
+    /** True when [uid] may borrow [backend]. */
+    fun isGrantedFor(uid: Int, backend: PrivilegeBackend): Boolean =
+        if (::grants.isInitialized) grants.isGranted(uid, backend) else false
 
-    fun grantApp(uid: Int, packageName: String, label: String) {
-        grants.grant(uid, packageName, label)
+    /** True when [uid] may borrow anything at all. */
+    fun isGrantedFor(uid: Int): Boolean =
+        if (::grants.isInitialized) grants.isGranted(uid) else false
+
+    fun grantApp(uid: Int, packageName: String, label: String, backend: PrivilegeBackend) {
+        grants.grant(uid, packageName, label, backend)
         _grantRevision.value++
     }
 
-    fun revokeApp(uid: Int) {
-        grants.revoke(uid)
+    fun revokeApp(uid: Int, backend: PrivilegeBackend) {
+        grants.revoke(uid, backend)
+        _grantRevision.value++
+    }
+
+    fun revokeAllFor(uid: Int) {
+        grants.revokeAll(uid)
         _grantRevision.value++
     }
 
@@ -295,6 +308,29 @@ object PrivilegeManager {
     /** Resolve `packageName to label` for an arbitrary uid. */
     fun describeUid(uid: Int): Pair<String, String> =
         if (::grants.isInitialized) grants.describe(uid) else "" to "uid $uid"
+
+    /**
+     * The backends [packageName] declares by requesting the matching API
+     * permission. Only these can ever be granted to it.
+     */
+    fun declaredBackends(packageName: String): Set<PrivilegeBackend> {
+        val context = appContext ?: return emptySet()
+        if (packageName.isBlank()) return emptySet()
+        val requested = runCatching {
+            val pm = context.packageManager
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+            }
+            info.requestedPermissions?.toList()
+        }.getOrNull()
+        return PrivilegeBackend.declaredBy(requested)
+    }
 }
 
 /** Binder transactions cap out around 1 MB, so keep chunks comfortably below. */

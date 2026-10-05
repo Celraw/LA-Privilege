@@ -111,9 +111,6 @@
     <string name="grant_request_row_package">包名</string>
     <string name="grant_request_row_uid">UID</string>
     <string name="grant_request_row_backend">权限来源</string>
-    <string name="grant_request_backend_none">未连接</string>
-    <string name="grant_request_backend_shizuku">Shizuku（ADB shell）</string>
-    <string name="grant_request_backend_dhizuku">Dhizuku（设备所有者）</string>
     <string name="grant_request_tip">允许后，%1$s 将能以 %2$s 的身份执行命令。请仅授权你信任的应用。</string>
     <string name="grant_request_allow">允许</string>
     <string name="grant_request_deny">拒绝</string>

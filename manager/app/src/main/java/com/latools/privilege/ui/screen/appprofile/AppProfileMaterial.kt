@@ -59,6 +59,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.AppIconImage
 import com.latools.privilege.ui.component.material.ExpressiveScaffold
 import com.latools.privilege.ui.component.material.ExpressiveToggleButton
@@ -134,6 +135,7 @@ fun AppProfileScreenMaterial(
             isUidGroup = state.isUidGroup,
             isSpecialApp = state.appGroup.primary.special,
             affectedApps = state.appGroup.apps,
+            declaredBackends = state.declaredBackends,
             onViewTemplate = actions.onViewTemplate,
             onManageTemplate = actions.onManageTemplate,
             onProfileChange = actions.onProfileChange,
@@ -155,6 +157,7 @@ private fun AppProfileInner(
     isUidGroup: Boolean = false,
     isSpecialApp: Boolean = false,
     affectedApps: List<SuperUserViewModel.AppInfo> = emptyList(),
+    declaredBackends: Set<PrivilegeBackend> = emptySet(),
     onViewTemplate: (id: String) -> Unit = {},
     onManageTemplate: () -> Unit = {},
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
@@ -229,12 +232,24 @@ private fun AppProfileInner(
                     )
                 }
                 if (!isSpecialApp) add {
-                    SegmentedSwitchItem(
-                        icon = Icons.Filled.Security,
-                        title = stringResource(id = R.string.superuser),
-                        checked = isRootGranted,
-                        onCheckedChange = { onProfileChange(profile.copy(allowSu = it)) },
-                    )
+                    // One switch per backend the app actually declares, so
+                    // Shizuku and Dhizuku are granted and revoked independently.
+                    if (PrivilegeBackend.SHIZUKU in declaredBackends) {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.Security,
+                            title = PrivilegeBackend.SHIZUKU.displayName,
+                            checked = profile.allowShizuku,
+                            onCheckedChange = { onProfileChange(profile.copy(allowShizuku = it)) },
+                        )
+                    }
+                    if (PrivilegeBackend.DHIZUKU in declaredBackends) {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.Security,
+                            title = PrivilegeBackend.DHIZUKU.displayName,
+                            checked = profile.allowDhizuku,
+                            onCheckedChange = { onProfileChange(profile.copy(allowDhizuku = it)) },
+                        )
+                    }
                 }
                 add {
                     SegmentedListItem(

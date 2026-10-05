@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import com.latools.privilege.data.model.AppInfo
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.SearchStatus
 import com.latools.privilege.ui.viewmodel.AppSortConfig
 
@@ -17,6 +18,8 @@ data class GroupedApps(
     val shouldUmount: Boolean,
     val ownerName: String? = null,
     val matchedIdentifiers: Set<String> = emptySet(),
+    /** Backends any app in this group currently holds. */
+    val grantedBackends: Set<PrivilegeBackend> = emptySet(),
 )
 
 @Stable

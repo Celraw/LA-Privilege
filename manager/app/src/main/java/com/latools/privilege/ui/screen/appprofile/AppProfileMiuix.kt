@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.AppIconImage
 import com.latools.privilege.ui.component.ListPopupDefaults
 import com.latools.privilege.ui.component.miuix.DropdownItem
@@ -153,6 +154,7 @@ fun AppProfileScreenMiuix(
                         isUidGroup = state.isUidGroup,
                         isSpecialApp = state.appGroup.primary.special,
                         affectedApps = state.appGroup.apps,
+                        declaredBackends = state.declaredBackends,
                         onViewTemplate = actions.onViewTemplate,
                         onManageTemplate = actions.onManageTemplate,
                         onProfileChange = actions.onProfileChange,
@@ -183,6 +185,7 @@ private fun AppProfileInner(
     isUidGroup: Boolean = false,
     isSpecialApp: Boolean = false,
     affectedApps: List<SuperUserViewModel.AppInfo> = emptyList(),
+    declaredBackends: Set<PrivilegeBackend> = emptySet(),
     onViewTemplate: (id: String) -> Unit = {},
     onManageTemplate: () -> Unit = {},
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
@@ -310,19 +313,38 @@ private fun AppProfileInner(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                SwitchPreference(
-                    startAction = {
-                        Icon(
-                            imageVector = Icons.Rounded.Security,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 6.dp),
-                            tint = colorScheme.onBackground
-                        )
-                    },
-                    title = stringResource(id = R.string.superuser),
-                    checked = isRootGranted,
-                    onCheckedChange = { onProfileChange(profile.copy(allowSu = it)) },
-                )
+                // One switch per backend the app actually declares, so Shizuku
+                // and Dhizuku are granted and revoked independently.
+                if (PrivilegeBackend.SHIZUKU in declaredBackends) {
+                    SwitchPreference(
+                        startAction = {
+                            Icon(
+                                imageVector = Icons.Rounded.Security,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        title = PrivilegeBackend.SHIZUKU.displayName,
+                        checked = profile.allowShizuku,
+                        onCheckedChange = { onProfileChange(profile.copy(allowShizuku = it)) },
+                    )
+                }
+                if (PrivilegeBackend.DHIZUKU in declaredBackends) {
+                    SwitchPreference(
+                        startAction = {
+                            Icon(
+                                imageVector = Icons.Rounded.Security,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp),
+                                tint = colorScheme.onBackground
+                            )
+                        },
+                        title = PrivilegeBackend.DHIZUKU.displayName,
+                        checked = profile.allowDhizuku,
+                        onCheckedChange = { onProfileChange(profile.copy(allowDhizuku = it)) },
+                    )
+                }
             }
         }
 

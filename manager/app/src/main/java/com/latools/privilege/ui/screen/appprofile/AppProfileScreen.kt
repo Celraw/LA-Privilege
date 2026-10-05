@@ -92,6 +92,7 @@ fun AppProfileScreen(uid: Int) {
         profile = profile,
         appGroup = appGroup,
         sharedUserId = sharedUserId,
+        declaredBackends = primaryAppInfo.declaredBackends,
     )
 
     val actions = AppProfileActions(
@@ -110,11 +111,11 @@ fun AppProfileScreen(uid: Int) {
         onProfileChange = { updatedProfile ->
             scope.launch {
                 val profileToSave = if (primaryAppInfo.special) {
-                    updatedProfile.copy(allowSu = false)
+                    updatedProfile.copy(allowSu = false, allowShizuku = false, allowDhizuku = false)
                 } else {
                     updatedProfile
                 }
-                if (profileToSave.allowSu) {
+                if (profileToSave.allowShizuku || profileToSave.allowDhizuku) {
                     if (uid < 2000 && uid != 1000) {
                         showMessage(suNotAllowed)
                         return@launch

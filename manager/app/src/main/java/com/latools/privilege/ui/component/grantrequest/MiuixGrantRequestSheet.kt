@@ -54,10 +54,10 @@ internal fun MiuixGrantRequestSheet(
     submitting: Boolean,
     onDecision: (Boolean) -> Unit,
 ) {
-    val status by PrivilegeManager.status.collectAsStateWithLifecycle()
-    val backendLabel = backendLabelOf(status.activeBackend)
     val fallbackIdentity = stringResource(R.string.grant_request_row_uid) + " " + request.uid
-    val tip = stringResource(R.string.grant_request_tip, request.label, backendLabel)
+    // Show what the app actually asked for, not whatever happens to be active.
+    val requestedLabel = request.backends.joinToString(" / ") { it.displayName }
+    val tip = stringResource(R.string.grant_request_tip, request.label, requestedLabel)
 
     WindowBottomSheet(
         show = true,
@@ -139,7 +139,7 @@ internal fun MiuixGrantRequestSheet(
                         )
                         MiuixInfoRow(
                             label = stringResource(R.string.grant_request_row_backend),
-                            value = backendLabel,
+                            value = requestedLabel,
                         )
                     }
                 }

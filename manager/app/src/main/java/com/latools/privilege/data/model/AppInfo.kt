@@ -4,20 +4,10 @@ import android.content.pm.PackageInfo
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import com.latools.privilege.PrivilegeApi
+import com.latools.privilege.privilege.PrivilegeBackend
 
 const val WEBVIEW_ZYGOTE_UID = 1053
 const val WEBVIEW_ZYGOTE_PROFILE_KEY = "webview_zygote"
-
-/**
- * API permissions an app declares when it wants to borrow Shizuku or Dhizuku.
- * Only apps carrying one of these can talk to the hub at all, so the
- * authorization screen filters everything else out.
- */
-private val PRIVILEGE_API_PERMISSIONS = setOf(
-    "moe.shizuku.manager.permission.API_V23",
-    "moe.shizuku.manager.permission.API",
-    "com.rosan.dhizuku.permission.API",
-)
 
 @Parcelize
 data class AppInfo(
@@ -39,14 +29,18 @@ data class AppInfo(
         get() = special && uid == WEBVIEW_ZYGOTE_UID
 
     /**
-     * Whether this app declares a Shizuku or Dhizuku API permission.
+     * Backends this app declares by requesting the matching API permission.
      *
      * Needs the package list to have been loaded with
-     * [android.content.pm.PackageManager.GET_PERMISSIONS]; without that flag
-     * the requested permissions are not populated and this stays false.
+     * [android.content.pm.PackageManager.GET_PERMISSIONS]; without that flag the
+     * requested permissions are not populated and this stays empty. Only these
+     * backends can ever be granted to the app.
      */
+    val declaredBackends: Set<PrivilegeBackend>
+        get() = PrivilegeBackend.declaredBy(packageInfo.requestedPermissions?.toList())
+
     val requestsPrivilegeApi: Boolean
-        get() = packageInfo.requestedPermissions?.any { it in PRIVILEGE_API_PERMISSIONS } == true
+        get() = declaredBackends.isNotEmpty()
 
     val allowSu: Boolean
         get() = !isWebViewZygote && profile != null && profile.allowSu
