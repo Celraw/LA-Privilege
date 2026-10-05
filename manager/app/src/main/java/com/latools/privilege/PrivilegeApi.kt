@@ -204,7 +204,6 @@ object PrivilegeApi {
 
         // these are used for root profile
         val rootUseDefault: Boolean = true,
-        val rootTemplate: String? = null,
         val uid: Int = ROOT_UID,
         val gid: Int = ROOT_GID,
         val groups: List<Int> = mutableListOf(),

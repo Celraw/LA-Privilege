@@ -71,7 +71,6 @@ import com.latools.privilege.ui.component.material.TopBarBackButton
 import com.latools.privilege.ui.component.material.expressiveTopAppBarColors
 import com.latools.privilege.ui.component.profile.AppProfileConfig
 import com.latools.privilege.ui.component.profile.RootProfileConfig
-import com.latools.privilege.ui.component.profile.TemplateConfig
 import com.latools.privilege.ui.component.statustag.StatusTag
 import com.latools.privilege.ui.util.ownerNameForUid
 import com.latools.privilege.ui.viewmodel.SuperUserViewModel
@@ -136,8 +135,6 @@ fun AppProfileScreenMaterial(
             isSpecialApp = state.appGroup.primary.special,
             affectedApps = state.appGroup.apps,
             declaredBackends = state.declaredBackends,
-            onViewTemplate = actions.onViewTemplate,
-            onManageTemplate = actions.onManageTemplate,
             onProfileChange = actions.onProfileChange,
         )
     }
@@ -158,21 +155,13 @@ private fun AppProfileInner(
     isSpecialApp: Boolean = false,
     affectedApps: List<SuperUserViewModel.AppInfo> = emptyList(),
     declaredBackends: Set<PrivilegeBackend> = emptySet(),
-    onViewTemplate: (id: String) -> Unit = {},
-    onManageTemplate: () -> Unit = {},
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
 ) {
     val isRootGranted = !isSpecialApp && profile.allowSu
     val userId = appUid / 100000
     val appId = appUid % 100000
 
-    val initialRootMode = if (profile.rootUseDefault) {
-        Mode.Default
-    } else if (profile.rootTemplate != null) {
-        Mode.Template
-    } else {
-        Mode.Custom
-    }
+    val initialRootMode = if (profile.rootUseDefault) Mode.Default else Mode.Custom
     var rootMode by rememberSaveable(profile) {
         mutableStateOf(initialRootMode)
     }
@@ -266,29 +255,11 @@ private fun AppProfileInner(
                 modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
             ) {
                 if (current) {
-                    ProfileBox(mode, true) {
-                        // template mode shouldn't change profile here!
-                        if (it == Mode.Default || it == Mode.Custom) {
-                            onProfileChange(
-                                profile.copy(
-                                    rootUseDefault = it == Mode.Default,
-                                    rootTemplate = null
-                                )
-                            )
-                        }
-                        rootMode = it
-                    }
-                    AnimatedVisibility(
-                        visible = mode == Mode.Template,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        TemplateConfig(
-                            profile = profile,
-                            onViewTemplate = onViewTemplate,
-                            onManageTemplate = onManageTemplate,
-                            onProfileChange = onProfileChange
+                    ProfileBox(mode) {
+                        onProfileChange(
+                            profile.copy(rootUseDefault = it == Mode.Default)
                         )
+                        rootMode = it
                     }
                     AnimatedVisibility(
                         visible = mode == Mode.Custom,
@@ -303,7 +274,7 @@ private fun AppProfileInner(
                         )
                     }
                 } else {
-                    ProfileBox(mode, false) {
+                    ProfileBox(mode) {
                         onProfileChange(profile.copy(nonRootUseDefault = (it == Mode.Default)))
                     }
                     AnimatedVisibility(
@@ -411,7 +382,6 @@ private fun TopBar(
 @Composable
 private fun ProfileBox(
     mode: Mode,
-    hasTemplate: Boolean,
     onModeChange: (Mode) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -423,7 +393,6 @@ private fun ProfileBox(
     ) {
         val options = listOf(
             Mode.Default to stringResource(R.string.profile_default),
-            Mode.Template to stringResource(R.string.profile_template),
             Mode.Custom to stringResource(R.string.profile_custom),
         )
 
@@ -431,12 +400,11 @@ private fun ProfileBox(
             ExpressiveToggleButton(
                 checked = mode == m,
                 onCheckedChange = { checked ->
-                    if (checked && (m != Mode.Template || hasTemplate)) {
+                    if (checked) {
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                         onModeChange(m)
                     }
                 },
-                enabled = if (m == Mode.Template) hasTemplate else true,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { role = Role.RadioButton },

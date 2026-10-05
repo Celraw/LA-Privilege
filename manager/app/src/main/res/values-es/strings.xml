@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">Inicio</string>
-    <string name="home_not_installed">No instalado</string>
-    <string name="home_click_to_install">Haz clic para instalar</string>
     <string name="home_working">Funcionando</string>
     <string name="home_working_version">Versión: %s</string>
     <string name="home_unsupported">Sin soporte</string>
@@ -50,7 +48,6 @@
     <string name="about_source_code">Ver código fuente en %1$s<br/>
 Únete a nuestro canal %2$s</string>
     <string name="profile_default">Predeterminado</string>
-    <string name="profile_template">Plantilla</string>
     <string name="profile_custom">Personalizado</string>
     <string name="profile_name">Nombre de perfil</string>
     <string name="profile_namespace">Montaje del espacio de nombres</string>
@@ -81,25 +78,9 @@
     <string name="require_kernel_version">Se requiere actualizar el kernel. Toca para instalar.</string>
     <string name="require_kernel_version_gki">Se requiere actualizar el kernel.</string>
     <string name="module_changelog">Registro de cambios</string>
-    <string name="app_profile_template_import_success">Importado con éxito</string>
     <string name="app_profile_export_to_clipboard">Exportar al portapapeles</string>
-    <string name="app_profile_template_export_empty">¡No se encuentra la plantilla local para exportar!</string>
-    <string name="app_profile_template_id_exist">¡El ID de plantilla ya existe!</string>
     <string name="app_profile_import_from_clipboard">Importar desde el portapapeles</string>
-    <string name="app_profile_template_name">Nombre</string>
-    <string name="app_profile_template_id_invalid">ID de plantilla no válida</string>
-    <string name="app_profile_template_create">Crear plantilla</string>
     <string name="app_profile_import_export">Importar/Exportar</string>
-    <string name="app_profile_template_save_failed">No se ha podido guardar la plantilla</string>
-    <string name="app_profile_template_edit">Editar plantilla</string>
-    <string name="app_profile_template_id">ID</string>
-    <string name="settings_profile_template">Plantilla de perfil de aplicación</string>
-    <string name="app_profile_template_description">Descripción</string>
-    <string name="app_profile_template_save">Guardar</string>
-    <string name="settings_profile_template_summary">Gestionar la plantilla local y en línea de App Profile</string>
-    <string name="app_profile_template_delete">Eliminar</string>
-    <string name="app_profile_template_import_empty">¡El portapapeles está vacío!</string>
-    <string name="app_profile_template_view">Ver plantilla</string>
     <string name="save_log">Guardar registros</string>
     <string name="enable_web_debugging">Activar la depuración de WebView</string>
     <string name="select_file_tip">Se recomienda la imagen de partición %1$s</string>

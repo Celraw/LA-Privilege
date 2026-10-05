@@ -2,8 +2,6 @@
 <resources>
     <string name="home">Ana səhifə</string>
     <string name="home_kernel">Nüvə</string>
-    <string name="home_not_installed">Yüklənmədi</string>
-    <string name="home_click_to_install">Yükləmək üçün toxunun</string>
     <string name="home_working">İşləyir</string>
     <string name="home_working_version">Versiya: %s</string>
     <string name="home_unsupported_reason">Hal-hazırda KernelSU yalnız GKI nüvələrini dəstəkləyir</string>
@@ -45,7 +43,6 @@
     <string name="home_learn_kernelsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="home_support_title">Bizi dəstəkləyin</string>
     <string name="home_click_to_learn_kernelsu">KernelSU-yu necə quraşdırılacağını və modulların necə istifadə ediləcəyini öyrən</string>
-    <string name="profile_template">Şablon</string>
     <string name="profile_default">Defolt</string>
     <string name="profile_custom">Özəl</string>
     <string name="home_support_content">KernelSU pulsuz və açıq mənbəlidir,həmişə belə olacaqdır. Bununla belə, ianə etməklə bizə qayğı göstərdiyinizi göstərə bilərsiniz.</string>
@@ -85,19 +82,7 @@ Kanalımıza %2$s qoşulun</string>
     <string name="module_sort_action_first">Sıralama (ilk hərəkət)</string>
     <string name="module_sort_enabled_first">Sıralama (Əvvəlcə aktivdir)</string>
     <string name="module_changelog">Dəyişikliklər jurnalı</string>
-    <string name="settings_profile_template">Tətbiq Profil Şablonu</string>
-    <string name="settings_profile_template_summary">Tətbiq Profilinə aid yerli və onlayn şablonların idarə olunması</string>
-    <string name="app_profile_template_create">Şablon yarat</string>
-    <string name="app_profile_template_edit">Şablonu redaktə et</string>
-    <string name="app_profile_template_id">ID</string>
-    <string name="app_profile_template_id_invalid">Etibarsız şablon ID-si</string>
-    <string name="app_profile_template_name">Ad</string>
-    <string name="app_profile_template_description">Açıqlama</string>
     <string name="su_not_allowed">%s üçün Superistifadəçi girişi vermək mümkün olmadı.</string>
-    <string name="app_profile_template_save">Yadda saxla</string>
-    <string name="app_profile_template_delete">Sil</string>
-    <string name="app_profile_template_view">Şablonu göstər</string>
-    <string name="app_profile_template_id_exist">Şablon ID-si artıq mövcuddur!</string>
     <string name="settings_sucompat">su binary yönləndirmə</string>
     <string name="settings_sucompat_summary">Tətbiq Profilinə Superuser icazəsi verilmiş proqramları /system/bin/su vasitəsilə superuser shell əldə etməyə icazə verir; yalnız yeni proseslər üçün effektivdir.</string>
     <string name="settings_kernel_umount">Nüvə umount</string>

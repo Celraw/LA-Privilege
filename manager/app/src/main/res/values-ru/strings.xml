@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">Главная</string>
-    <string name="home_not_installed">Не установлен</string>
-    <string name="home_click_to_install">Нажмите, чтобы установить</string>
     <string name="home_working">Работает</string>
     <string name="home_working_version">Версия: %s</string>
     <!--Don't translate this string!-->
@@ -52,7 +50,6 @@
     <string name="profile" translatable="false">App Profile</string>
     <!--Don't translate this string!-->
     <string name="profile_default">По умолчанию</string>
-    <string name="profile_template">Шаблон</string>
     <string name="profile_custom">Пользовательский</string>
     <string name="profile_name">Название профиля</string>
     <string name="profile_namespace">Монтировать пространство имен</string>
@@ -83,25 +80,9 @@
     <string name="require_kernel_version">Требуется обновить ядро. Нажмите, чтобы установить.</string>
     <string name="require_kernel_version_gki">Требуется обновить ядро.</string>
     <string name="module_changelog">Список изменений</string>
-    <string name="app_profile_template_import_success">Успешный импорт</string>
     <string name="app_profile_export_to_clipboard">Экспортировать в буфер обмена</string>
-    <string name="app_profile_template_export_empty">Нет локальных шаблонов для экспорта!</string>
-    <string name="app_profile_template_id_exist">Шаблон с таким ID уже существует!</string>
     <string name="app_profile_import_from_clipboard">Импортировать из буфера обмена</string>
-    <string name="app_profile_template_name">Название</string>
-    <string name="app_profile_template_id_invalid">Неверный ID шаблона</string>
-    <string name="app_profile_template_create">Создать шаблон</string>
     <string name="app_profile_import_export">Импорт/Экспорт</string>
-    <string name="app_profile_template_save_failed">Не удалось сохранить шаблон</string>
-    <string name="app_profile_template_edit">Редактирование шаблона</string>
-    <string name="app_profile_template_id">Идентификационный номер</string>
-    <string name="settings_profile_template">Шаблон профиля приложения</string>
-    <string name="app_profile_template_description">Описание</string>
-    <string name="app_profile_template_save">Сохранить</string>
-    <string name="settings_profile_template_summary">Управление локальным и онлайн-шаблоном профиля приложения.</string>
-    <string name="app_profile_template_delete">Удалить</string>
-    <string name="app_profile_template_import_empty">Буфер обмена пуст!</string>
-    <string name="app_profile_template_view">Просмотр шаблона</string>
     <string name="settings_check_update">Проверять наличие обновлений</string>
     <string name="settings_check_update_summary">Автоматическая проверка обновлений при открытии приложения.</string>
     <string name="grant_root_failed">Не удалось выдать root!</string>

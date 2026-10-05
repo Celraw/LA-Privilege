@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">主頁</string>
-    <string name="home_not_installed">未安裝</string>
-    <string name="home_click_to_install">按一下開始安裝</string>
     <string name="home_working">運作中</string>
     <string name="home_working_version">KernelSU 版本：%s</string>
     <string name="home_lkm_update_available">有可用的內嵌 LKM 更新，按一下更新</string>
@@ -82,7 +80,6 @@
     <string name="home_gki_warning">由 v3.0.0 起 GKI 模式僅限測試環境使用，不建議日常長期使用且不再提供鏡像檔</string>
     <string name="about_source_code"><![CDATA[在 %1$s 中檢視原始碼<br/>加入我們的 %2$s 頻道]]></string>
     <string name="profile_default">預設</string>
-    <string name="profile_template">模板</string>
     <string name="profile_custom">自訂</string>
     <string name="profile_name">設定檔名稱</string>
     <string name="profile_namespace">掛載命名空間</string>
@@ -154,25 +151,9 @@
     <string name="adb_pairing_service_found">已找到配對服務</string>
     <string name="adb_pairing_working">正在配對…</string>
     <string name="module_changelog">變更紀錄</string>
-    <string name="settings_profile_template">App Profile 模板</string>
-    <string name="settings_profile_template_summary">管理本地及線上 App Profile 模板</string>
-    <string name="app_profile_template_create">建立模板</string>
-    <string name="app_profile_template_edit">編輯模板</string>
-    <string name="app_profile_template_id">ID</string>
-    <string name="app_profile_template_id_invalid">模板 ID 無效</string>
-    <string name="app_profile_template_name">名稱</string>
-    <string name="app_profile_template_description">描述</string>
-    <string name="app_profile_template_save">儲存</string>
-    <string name="app_profile_template_delete">刪除</string>
-    <string name="app_profile_template_view">檢視模板</string>
-    <string name="app_profile_template_id_exist">模板 ID 已存在！</string>
     <string name="app_profile_import_export">匯入/匯出</string>
     <string name="app_profile_import_from_clipboard">從剪貼簿匯入</string>
     <string name="app_profile_export_to_clipboard">匯出至剪貼簿</string>
-    <string name="app_profile_template_export_empty">沒有可供匯出的本地模板！</string>
-    <string name="app_profile_template_import_success">匯入成功</string>
-    <string name="app_profile_template_save_failed">無法儲存模板</string>
-    <string name="app_profile_template_import_empty">剪貼簿無內容！</string>
     <string name="app_profile_affects_following_apps">受影響 App 如下</string>
     <string name="settings_check_update">檢查更新</string>
     <string name="settings_check_update_summary">開啟本程式時自動檢查更新</string>

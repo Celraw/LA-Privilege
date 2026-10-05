@@ -55,11 +55,9 @@ import com.latools.privilege.ui.component.ListPopupDefaults
 import com.latools.privilege.ui.component.miuix.DropdownItem
 import com.latools.privilege.ui.component.profile.AppProfileConfig
 import com.latools.privilege.ui.component.profile.RootProfileConfig
-import com.latools.privilege.ui.component.profile.TemplateConfig
 import com.latools.privilege.ui.component.statustag.StatusTag
 import com.latools.privilege.ui.theme.LocalEnableBlur
 import com.latools.privilege.ui.util.BlurredBar
-import com.latools.privilege.ui.util.listAppProfileTemplates
 import com.latools.privilege.ui.util.ownerNameForUid
 import com.latools.privilege.ui.util.rememberBlurBackdrop
 import com.latools.privilege.ui.util.setSepolicy
@@ -155,8 +153,6 @@ fun AppProfileScreenMiuix(
                         isSpecialApp = state.appGroup.primary.special,
                         affectedApps = state.appGroup.apps,
                         declaredBackends = state.declaredBackends,
-                        onViewTemplate = actions.onViewTemplate,
-                        onManageTemplate = actions.onManageTemplate,
                         onProfileChange = actions.onProfileChange,
                     )
                     Spacer(
@@ -186,14 +182,11 @@ private fun AppProfileInner(
     isSpecialApp: Boolean = false,
     affectedApps: List<SuperUserViewModel.AppInfo> = emptyList(),
     declaredBackends: Set<PrivilegeBackend> = emptySet(),
-    onViewTemplate: (id: String) -> Unit = {},
-    onManageTemplate: () -> Unit = {},
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
 ) {
     val isRootGranted = !isSpecialApp && profile.allowSu
     val userId = appUid / 100000
     val appId = appUid % 100000
-    val templates = remember { listAppProfileTemplates() }
 
     Column(
         modifier = modifier
@@ -348,60 +341,18 @@ private fun AppProfileInner(
             }
         }
 
-        val initialRootMode = if (profile.rootUseDefault) {
-            Mode.Default
-        } else if (profile.rootTemplate != null) {
-            Mode.Template
-        } else {
-            Mode.Custom
-        }
+        val initialRootMode = if (profile.rootUseDefault) Mode.Default else Mode.Custom
         var rootMode by rememberSaveable {
             mutableStateOf(initialRootMode)
         }
         val nonRootMode = if (profile.nonRootUseDefault) Mode.Default else Mode.Custom
         val dropdownMode = if (isRootGranted) rootMode else nonRootMode
-        ProfileBox(dropdownMode, isRootGranted) { mode ->
+        ProfileBox(dropdownMode) { mode ->
             if (isRootGranted) {
-                when (mode) {
-                    Mode.Default, Mode.Custom -> {
-                        onProfileChange(
-                            profile.copy(
-                                rootUseDefault = mode == Mode.Default,
-                                rootTemplate = null
-                            )
-                        )
-                        rootMode = mode
-                    }
-
-                    Mode.Template -> {
-                        if (templates.isNotEmpty()) {
-                            val selected = profile.rootTemplate ?: templates[0]
-                            val info = com.latools.privilege.ui.viewmodel.getTemplateInfoById(selected)
-                            if (info != null && setSepolicy(selected, info.rules.joinToString("\n"))) {
-                                onProfileChange(
-                                    profile.copy(
-                                        rootUseDefault = false,
-                                        rootTemplate = selected,
-                                        uid = info.uid,
-                                        gid = info.gid,
-                                        groups = info.groups,
-                                        capabilities = info.capabilities,
-                                        context = info.context,
-                                        namespace = info.namespace,
-                                    )
-                                )
-                            } else if (profile.rootTemplate != selected || profile.rootUseDefault) {
-                                onProfileChange(
-                                    profile.copy(
-                                        rootUseDefault = false,
-                                        rootTemplate = selected
-                                    )
-                                )
-                            }
-                            rootMode = Mode.Template
-                        }
-                    }
-                }
+                onProfileChange(
+                    profile.copy(rootUseDefault = mode == Mode.Default)
+                )
+                rootMode = mode
             } else {
                 onProfileChange(profile.copy(nonRootUseDefault = (mode == Mode.Default)))
             }
@@ -419,18 +370,6 @@ private fun AppProfileInner(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = if (rootMode != Mode.Default) 12.dp else 0.dp),
             ) {
-                AnimatedVisibility(
-                    visible = rootMode == Mode.Template,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    TemplateConfig(
-                        profile = profile,
-                        onViewTemplate = onViewTemplate,
-                        onManageTemplate = onManageTemplate,
-                        onProfileChange = onProfileChange
-                    )
-                }
                 AnimatedVisibility(
                     visible = rootMode == Mode.Custom,
                     enter = fadeIn() + expandVertically(),
@@ -591,29 +530,20 @@ private fun TopBar(
 @Composable
 private fun ProfileBox(
     mode: Mode,
-    hasTemplate: Boolean,
     onModeChange: (Mode) -> Unit,
 ) {
     val defaultText = stringResource(R.string.profile_default)
-    val templateText = stringResource(R.string.profile_template)
     val customText = stringResource(R.string.profile_custom)
-    val list =
-        remember(hasTemplate, defaultText, templateText, customText) {
-            buildList {
-                add(defaultText)
-                if (hasTemplate) {
-                    add(templateText)
-                }
-                add(customText)
-            }
+    val list = remember(defaultText, customText) {
+        buildList {
+            add(defaultText)
+            add(customText)
         }
+    }
 
-    val modesAndTitles = remember(hasTemplate, defaultText, templateText, customText) {
+    val modesAndTitles = remember(defaultText, customText) {
         buildList {
             add(Mode.Default to defaultText)
-            if (hasTemplate) {
-                add(Mode.Template to templateText)
-            }
             add(Mode.Custom to customText)
         }
     }

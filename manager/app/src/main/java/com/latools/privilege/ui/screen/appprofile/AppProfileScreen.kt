@@ -21,14 +21,12 @@ import com.latools.privilege.R
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
 import com.latools.privilege.ui.navigation3.LocalNavigator
-import com.latools.privilege.ui.navigation3.Route
 import com.latools.privilege.ui.util.forceStopApp
 import com.latools.privilege.ui.util.getSepolicy
 import com.latools.privilege.ui.util.launchApp
 import com.latools.privilege.ui.util.restartApp
 import com.latools.privilege.ui.util.setSepolicy
 import com.latools.privilege.ui.viewmodel.SuperUserViewModel
-import com.latools.privilege.ui.viewmodel.getTemplateInfoById
 
 @Composable
 fun AppProfileScreen(uid: Int) {
@@ -100,14 +98,6 @@ fun AppProfileScreen(uid: Int) {
         onLaunchApp = ::launchApp,
         onForceStopApp = ::forceStopApp,
         onRestartApp = ::restartApp,
-        onViewTemplate = { templateId ->
-            getTemplateInfoById(templateId)?.let { info ->
-                navigator.push(Route.TemplateEditor(info, true))
-            }
-        },
-        onManageTemplate = {
-            navigator.push(Route.AppProfileTemplate)
-        },
         onProfileChange = { updatedProfile ->
             scope.launch {
                 val profileToSave = if (primaryAppInfo.special) {

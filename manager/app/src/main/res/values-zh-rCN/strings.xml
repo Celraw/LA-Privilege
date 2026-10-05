@@ -74,7 +74,6 @@
     <string name="home_gki_warning">自 v3.0.0 起 GKI 工作模式将仅用于测试环境，我们不建议用于日常使用，也不再提供镜像文件</string>
     <string name="about_source_code"><![CDATA[在 %1$s 查看源码<br/>加入我们的 %2$s 频道<br/>加入我们的 <b><a href="https://pd.qq.com/s/8lipl1brp">QQ</a></b> 频道]]></string>
     <string name="profile_default">默认</string>
-    <string name="profile_template">模板</string>
     <string name="profile_custom">自定义</string>
     <string name="profile_name">名称</string>
     <string name="profile_namespace">挂载命名空间</string>
@@ -151,25 +150,9 @@
     <string name="activation_wireless_activate">通过无线调试激活</string>
     <string name="activation_wireless_pair_required">请先完成无线调试配对</string>
     <string name="module_changelog">更新日志</string>
-    <string name="settings_profile_template">App Profile 模板</string>
-    <string name="settings_profile_template_summary">管理本地和在线的 App Profile 模板</string>
-    <string name="app_profile_template_create">创建模板</string>
-    <string name="app_profile_template_edit">编辑模板</string>
-    <string name="app_profile_template_id">模板 ID</string>
-    <string name="app_profile_template_id_invalid">模板 ID 不合法</string>
-    <string name="app_profile_template_name">名字</string>
-    <string name="app_profile_template_description">描述</string>
-    <string name="app_profile_template_save">保存</string>
-    <string name="app_profile_template_delete">删除</string>
-    <string name="app_profile_template_view">查看模板</string>
-    <string name="app_profile_template_id_exist">模板 ID 已存在！</string>
     <string name="app_profile_import_export">导入/导出</string>
     <string name="app_profile_import_from_clipboard">从剪贴板导入</string>
     <string name="app_profile_export_to_clipboard">导出到剪贴板</string>
-    <string name="app_profile_template_export_empty">没有可以导出的本地模板！</string>
-    <string name="app_profile_template_import_success">导入成功</string>
-    <string name="app_profile_template_save_failed">模板保存失败</string>
-    <string name="app_profile_template_import_empty">剪贴板为空！</string>
     <string name="app_profile_affects_following_apps">影响以下应用</string>
     <string name="settings_check_update">检查更新</string>
     <string name="settings_check_update_summary">在应用启动后自动检查是否有最新版</string>

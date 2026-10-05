@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">หน้าหลัก</string>
-    <string name="home_not_installed">ยังไม่ได้ติดตั้ง</string>
-    <string name="home_click_to_install">กดเพื่อติดตั้ง</string>
     <string name="home_working">กำลังทำงาน</string>
     <string name="home_working_version">เวอร์ชัน: %s</string>
     <string name="home_manager_version">เวอร์ชันตัวจัดการ</string>
@@ -49,7 +47,6 @@
     <string name="about_source_code"><![CDATA[ดูซอร์สโค้ดได้ที่ %1$s<br/>เข้าร่วม %2$s channel]]></string>
     <string name="profile_custom">กำหนดเอง</string>
     <string name="profile_default">ค่าเริ่มต้น</string>
-    <string name="profile_template">เทมเพลต</string>
     <string name="profile_name">ชื่อโปรไฟล์</string>
     <string name="profile_namespace">Mount เนมสเปซ</string>
     <string name="profile_namespace_global">ทั่วไป</string>
@@ -79,25 +76,9 @@
     <string name="require_kernel_version">จำเป็นต้องอัปเดตเคอร์เนล แตะเพื่อติดตั้ง</string>
     <string name="require_kernel_version_gki">จำเป็นต้องอัปเดตเคอร์เนล</string>
     <string name="module_changelog">บันทึกการเปลี่ยนแปลง</string>
-    <string name="app_profile_template_import_success">นำเข้าเสร็จสิ้น</string>
     <string name="app_profile_export_to_clipboard">ส่งออกไปยังคลิปบอร์ด</string>
-    <string name="app_profile_template_export_empty">ไม่พบเทมเพลตในเครื่องที่จะส่งออก!</string>
-    <string name="app_profile_template_id_exist">มีไอดีเทมเพลตนี้อยู่แล้ว!</string>
     <string name="app_profile_import_from_clipboard">นำเข้าจากคลิปบอร์ด</string>
-    <string name="app_profile_template_name">ชื่อ</string>
-    <string name="app_profile_template_id_invalid">ไอดีเทมเพลตไม่ถูกต้อง</string>
-    <string name="app_profile_template_create">สร้างเทมเพลต</string>
     <string name="app_profile_import_export">นำเข้า/ส่งออก</string>
-    <string name="app_profile_template_save_failed">ไม่สามารถบันทึกเทมเพลต</string>
-    <string name="app_profile_template_edit">แก้ไขเทมเพลต</string>
-    <string name="app_profile_template_id">ไอดี</string>
-    <string name="settings_profile_template">เทมเพลตโปรไฟล์แอป</string>
-    <string name="app_profile_template_description">คำอธิบาย</string>
-    <string name="app_profile_template_save">บันทึก</string>
-    <string name="settings_profile_template_summary">จัดการเทมเพลตโปรไฟล์แอปในเครื่องและเทมเพลตออนไลน์</string>
-    <string name="app_profile_template_delete">ลบ</string>
-    <string name="app_profile_template_import_empty">คลิปบอร์ดว่างเปล่า!</string>
-    <string name="app_profile_template_view">ดูเทมเพลต</string>
     <string name="open">เปิด</string>
     <string name="grant_root_failed">ไม่สามารถให้สิทธิ์รูทได้!</string>
     <string name="settings_check_update">ตรวจสอบการอัปเดต</string>

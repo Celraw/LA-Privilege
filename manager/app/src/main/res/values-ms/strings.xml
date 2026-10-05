@@ -12,7 +12,6 @@
     <string name="reboot_userspace">Soft Reboot</string>
     <string name="uninstall">Padam</string>
     <string name="module_install">Pasang</string>
-    <string name="home_click_to_install">Tekan untuk memasang</string>
     <string name="module">Modul</string>
     <string name="about">Tentang</string>
     <string name="home_working_version">Versi: %s</string>
@@ -29,7 +28,6 @@
     <string name="module_empty">Tiada modul dipasang</string>
     <string name="install">Pasang</string>
     <string name="home_kernel">Kernel</string>
-    <string name="home_not_installed">Tidak terpasang</string>
     <string name="reboot_bootloader">Reboot ke Bootloader</string>
     <string name="home_manager_version">Versi manager</string>
     <string name="save_log">Simpan Log</string>

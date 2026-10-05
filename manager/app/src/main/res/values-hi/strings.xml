@@ -43,7 +43,6 @@
     <string name="uninstall">अनइंस्टॉल करें</string>
     <string name="profile_namespace">Namspace माउंट करें</string>
     <string name="module_install">इंस्टाल करें</string>
-    <string name="home_click_to_install">इंस्टाल करने के लिए क्लिक करें</string>
     <string name="profile_selinux_rules">नियम</string>
     <string name="profile_groups">समूह</string>
     <string name="module">मॉड्यूल</string>
@@ -58,7 +57,6 @@
     <string name="profile_selinux_domain">डोमेन</string>
     <string name="home">होम</string>
     <string name="profile_custom">कस्टम</string>
-    <string name="profile_template">टेम्पलेट</string>
     <string name="module_downloading">%s मॉड्यूल डाउनलोड हो रहा है</string>
     <string name="module_update">अपडेट</string>
     <string name="home_learn_kernelsu">KernelSU सीखें</string>
@@ -71,7 +69,6 @@
     <string name="module_empty">कोई मॉड्यूल इंस्टाल नहीं हुआ</string>
     <string name="install">इंस्टाल करें</string>
     <string name="home_kernel">कर्नल</string>
-    <string name="home_not_installed">इंस्टाल नहीं हुआ</string>
     <string name="failed_to_update_app_profile">%s के लिए ऐप प्रोफ़ाइल अपडेट करने में विफल</string>
     <string name="home_learn_kernelsu_url">https://kernelsu.org/guide/what-is-kernelsu.html</string>
     <string name="failed_to_update_sepolicy">%s के लिए SELinux नियमों को अपटेड करने में विफल</string>

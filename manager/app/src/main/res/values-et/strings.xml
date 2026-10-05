@@ -24,14 +24,8 @@
     <string name="settings_umount_modules_default">Haagi moodulid vaikimisi lahti</string>
     <string name="module_start_downloading">Allalaadimise alustamine: %s</string>
     <string name="failed_to_update_sepolicy">SELinux reeglite uuendamine ebaõnnestus: %s</string>
-    <string name="app_profile_template_edit">Muuda malli</string>
-    <string name="settings_profile_template">Rakenduseprofiili mall</string>
-    <string name="app_profile_template_id">ID</string>
-    <string name="app_profile_template_id_exist">Malli ID juba eksisteerib!</string>
     <string name="app_profile_export_to_clipboard">Ekspordi lõikelauale</string>
     <string name="home">Kodu</string>
-    <string name="home_click_to_install">Klõpsa paigaldamiseks</string>
-    <string name="home_not_installed">Pole paigaldatud</string>
     <string name="home_unsupported">Mittetoetatud</string>
     <string name="home_unsupported_reason">KernelSU toetab hetkel vaid GSI tuumasid</string>
     <string name="home_selinux_status">SELinuxi olek</string>
@@ -59,7 +53,6 @@
     <string name="home_support_title">Toeta meid</string>
     <string name="profile_groups">Grupid</string>
     <string name="home_support_content">KernelSU on, ja alati jääb, tasuta ning avatud lähtekoodiga kättesaadavaks. Sellegipoolest võid sa näidata, et hoolid, ning teha annetuse.</string>
-    <string name="profile_template">Mall</string>
     <string name="about_source_code">Vaata lähtekoodi %1$sis<br/>
 Liitu meie %2$si kanaliga</string>
     <string name="profile_name">Profiili nimi</string>
@@ -68,7 +61,6 @@ Liitu meie %2$si kanaliga</string>
     <string name="profile_namespace_global">Globaalne</string>
     <string name="profile_namespace_individual">Individuaalne</string>
     <string name="profile_capabilities">Võimekused</string>
-    <string name="app_profile_template_id_invalid">Sobimatu malli ID</string>
     <string name="profile_selinux_context">SELinux kontekst</string>
     <string name="home_lkm_update_available">Saadaval on kaasasoleva LKM-i uuem versioon. Puuduta värskendamiseks.</string>
     <string name="home_lkm_custom">Kohandatud</string>
@@ -84,20 +76,9 @@ Liitu meie %2$si kanaliga</string>
     <string name="new_version_available">Uus versioon %s on saadaval, klõpsa täiendamiseks.</string>
     <string name="restart_app">Taaskäivita</string>
     <string name="module_changelog">Muudatuste logi</string>
-    <string name="app_profile_template_name">Nimi</string>
-    <string name="app_profile_template_description">Kirjeldus</string>
-    <string name="app_profile_template_import_success">Edukalt imporditud</string>
-    <string name="app_profile_template_save">Salvesta</string>
-    <string name="app_profile_template_import_empty">Lõikelaud on tühi!</string>
-    <string name="app_profile_template_delete">Kustuta</string>
-    <string name="app_profile_template_view">Vaata malli</string>
     <string name="app_profile_import_export">Impordi/ekspordi</string>
     <string name="app_profile_import_from_clipboard">Impordi lõikelaualt</string>
-    <string name="app_profile_template_save_failed">Malli salvestamine ebaõnnestus</string>
-    <string name="app_profile_template_create">Loo mall</string>
-    <string name="settings_profile_template_summary">Halda kohalikke ja võrgusolevaid rakenduseprofiili malle</string>
     <string name="profile_umount_modules_summary">Selle valiku lubamine lubab KernelSU-l taastada selle rakenduse moodulite poolt mistahes muudetud faile.</string>
-    <string name="app_profile_template_export_empty">Ei saa eksportida, kohalikku malli ei leitud!</string>
     <string name="settings_umount_modules_default_summary">Globaalne vaikeväärtus \"Lahtihaagitud moodulitele\" rakenduseprofiilis. Lubamisel eemaldab see kõik moodulite süsteemimuudatused rakendustele, millel ei ole profiili määratud.</string>
     <string name="enable_web_debugging_summary">Saab kasutada WebUI silumiseks, palun luba ainult vajadusel.</string>
     <string name="grant_root_failed">Juurkasutaja andmine ebaõnnestus!</string>

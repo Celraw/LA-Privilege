@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home">হোম</string>
-    <string name="home_not_installed">ইনস্টল করা হয়নি</string>
-    <string name="home_click_to_install">ইনস্টল করার জন্য ক্লিক করুন</string>
     <string name="home_working"> ওয়ার্কিং</string>
     <string name="home_working_version">ওয়ার্কিং সংস্করণ: %s</string>
     <string name="home_unsupported">অসমর্থিত</string>
@@ -53,7 +51,6 @@
     <string name="profile_capabilities">যোগ্যতা</string>
     <string name="profile_selinux_context">এসই লিনাক্স কনটেক্সট</string>
     <string name="profile_default">ডিফল্ট</string>
-    <string name="profile_template">টেমপ্লেট</string>
     <string name="profile_custom">কাস্টম</string>
     <string name="profile_namespace_global">গ্লোবাল</string>
     <string name="profile_namespace_individual">আলাদাভাবে</string>

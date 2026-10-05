@@ -31,7 +31,5 @@ data class AppProfileActions(
     val onLaunchApp: (String, Int) -> Unit,
     val onForceStopApp: (String, Int) -> Unit,
     val onRestartApp: (String, Int) -> Unit,
-    val onViewTemplate: (String) -> Unit,
-    val onManageTemplate: () -> Unit,
     val onProfileChange: (PrivilegeApi.Profile) -> Unit,
 )

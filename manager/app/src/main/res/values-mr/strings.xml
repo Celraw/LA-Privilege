@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_not_installed">इंस्टॉल केले नाही</string>
     <string name="home">होम</string>
-    <string name="home_click_to_install">इंस्टॉल साठी क्लिक करा</string>
     <string name="home_working">कार्यरत</string>
     <string name="home_working_version">आवृत्ती: %s</string>
     <string name="home_unsupported">असमर्थित</string>
@@ -49,7 +47,6 @@
     <string name="profile_custom">कस्टम</string>
     <string name="profile_namespace">माउंट नेमस्पेस</string>
     <string name="profile_default">डीफॉल्ट</string>
-    <string name="profile_template">साचा</string>
     <string name="profile_namespace_individual">वैयक्तिक</string>
     <string name="profile_capabilities">क्षमता</string>
     <string name="about_source_code">%1$s वर स्रोत कोड पहा<br/>आमच्या %2$s चॅनेलमध्ये सामील व्हा</string>

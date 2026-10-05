@@ -259,14 +259,6 @@ fun getSepolicy(pkg: String): String = ""
 
 fun setSepolicy(pkg: String, rules: String): Boolean = false
 
-fun listAppProfileTemplates(): List<String> = emptyList()
-
-fun getAppProfileTemplate(id: String): String = ""
-
-fun setAppProfileTemplate(id: String, template: String): Boolean = false
-
-fun deleteAppProfileTemplate(id: String): Boolean = false
-
 // ---- misc ------------------------------------------------------------------
 
 fun hasMagisk(): Boolean = false

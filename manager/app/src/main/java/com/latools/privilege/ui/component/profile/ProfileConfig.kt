@@ -58,29 +58,3 @@ fun RootProfileConfig(
         )
     }
 }
-
-@Composable
-fun TemplateConfig(
-    modifier: Modifier = Modifier,
-    profile: PrivilegeApi.Profile,
-    onViewTemplate: (id: String) -> Unit = {},
-    onManageTemplate: () -> Unit = {},
-    onProfileChange: (PrivilegeApi.Profile) -> Unit
-) {
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> TemplateConfigMiuix(
-            modifier = modifier,
-            profile = profile,
-            onViewTemplate = onViewTemplate,
-            onManageTemplate = onManageTemplate,
-            onProfileChange = onProfileChange
-        )
-
-        UiMode.Material -> TemplateConfigMaterial(
-            profile = profile,
-            onViewTemplate = onViewTemplate,
-            onManageTemplate = onManageTemplate,
-            onProfileChange = onProfileChange
-        )
-    }
-}
