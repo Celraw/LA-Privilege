@@ -1,6 +1,7 @@
 package com.latools.privilege.privilege
 
 import com.latools.privilege.privilegeApp
+import rikka.shizuku.Shizuku
 
 /**
  * Builds the one-shot ADB command that starts our vendored shell server.
@@ -21,8 +22,18 @@ object ServerActivator {
     /** Main class of the vendored Shizuku server, living inside our APK. */
     const val SERVER_MAIN_CLASS = "rikka.shizuku.server.ShizukuService"
 
-    /** Process name shown in `ps`, namespaced to us. */
-    const val SERVER_PROCESS_NAME = "com.latools.privilege:server"
+    /**
+     * Process name the server actually runs under.
+     *
+     * The activation path goes through `libshizuku.so` (Shizuku's own starter),
+     * which names the process `shizuku_server`; the manual `app_process`
+     * command below uses [MANUAL_PROCESS_NAME] instead. Both have to be
+     * recognized, because a server started by hand is still a server.
+     */
+    const val SERVER_PROCESS_NAME = "shizuku_server"
+
+    /** Process name used by [buildOnDeviceCommand]. */
+    const val MANUAL_PROCESS_NAME = "com.latools.privilege:server"
 
     /** Scratch directory the dex files are unpacked into. */
     const val DEX_DIR = "/data/local/tmp/latools-privilege"
@@ -31,20 +42,33 @@ object ServerActivator {
     val apkPath: String
         get() = privilegeApp.applicationInfo.sourceDir
 
-    /** Whether the shell server process is currently alive. */
-    fun isServerRunning(): Boolean = runCatching {
-        PrivilegeManager.exec("ps -A -o NAME | grep -F '$SERVER_PROCESS_NAME'").stdout
-            .any { it.contains(SERVER_PROCESS_NAME) }
-    }.getOrDefault(false)
-
     /**
      * Stop the shell server — this is what "取消激活" does for the Shizuku
-     * layer. Killing the process drops the binder, so the app loses its own
-     * privilege until it is started again.
+     * layer.
+     *
+     * The reliable way is to ask the server to exit: it knows it is ours, so
+     * nothing depends on guessing a process name - which is exactly what broke
+     * here before, because the name was taken from the manual command while the
+     * running process is the one `libshizuku.so` starts. Killing by name stays
+     * as the fallback for when the binder is already gone but the process is
+     * not.
      */
-    fun stopServer(): Boolean = runCatching {
-        PrivilegeManager.exec("pkill -f '$SERVER_PROCESS_NAME'").isSuccess
-    }.getOrDefault(false)
+    fun stopServer(): Boolean {
+        val exited = runCatching {
+            Shizuku.exit()
+            true
+        }.getOrDefault(false)
+        if (exited) return true
+
+        return runCatching {
+            // pidof matches the process name, not the command line, so the
+            // shell running this very command cannot match itself.
+            PrivilegeManager.exec(
+                "kill -9 \$(pidof $SERVER_PROCESS_NAME) 2>/dev/null; " +
+                    "kill -9 \$(pidof $MANUAL_PROCESS_NAME) 2>/dev/null; true"
+            ).isSuccess
+        }.getOrDefault(false)
+    }
 
     /**
      * On-device command (no `adb` prefix). Unpacks the dex files, then starts
@@ -54,7 +78,7 @@ object ServerActivator {
         append("rm -rf $DEX_DIR; mkdir -p $DEX_DIR; ")
         append("cd $DEX_DIR && unzip -o -q '$apkPath' 'classes*.dex'; ")
         append("CLASSPATH=\$(ls $DEX_DIR/*.dex | tr '\\n' ':') ")
-        append("app_process /system/bin --nice-name=$SERVER_PROCESS_NAME $SERVER_MAIN_CLASS")
+        append("app_process /system/bin --nice-name=$MANUAL_PROCESS_NAME $SERVER_MAIN_CLASS")
     }
 
     /**
