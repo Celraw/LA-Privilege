@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.latools.privilege.BuildConfig
 import com.latools.privilege.PrivilegeApi
+import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.data.repository.SettingsRepository
 import com.latools.privilege.data.repository.SettingsRepositoryImpl
 import com.latools.privilege.getKernelVersion
@@ -47,6 +48,7 @@ class HomeViewModel(
     private fun buildState(): HomeUiState {
         val kernelVersion = getKernelVersion()
         val isManager = PrivilegeApi.isManager
+        val privilegeStatus = PrivilegeManager.status.value
         val ksuVersion = if (isManager) PrivilegeApi.version else null
         val kernelUAPIVersion = if (isManager) PrivilegeApi.kernelUAPIVersion else null
         val managerUAPIVersion = PrivilegeApi.managerUAPIVersion
@@ -67,6 +69,8 @@ class HomeViewModel(
             kernelUAPIVersion = kernelUAPIVersion,
             managerUAPIVersion = managerUAPIVersion,
             isRootAvailable = isRootAvailable,
+            activeBackend = privilegeStatus.activeBackend,
+            backendUid = privilegeStatus.uid,
             isSafeMode = PrivilegeApi.isSafeMode,
             isLateLoadMode = PrivilegeApi.isLateLoadMode,
             checkUpdateEnabled = settingsRepo.checkUpdate,

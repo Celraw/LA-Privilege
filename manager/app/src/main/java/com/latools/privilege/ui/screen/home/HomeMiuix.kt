@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.latools.privilege.KernelVersion
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.WarningLevel
 import com.latools.privilege.ui.component.dialog.rememberConfirmDialog
 import com.latools.privilege.ui.component.miuix.WarningCard
@@ -248,20 +249,13 @@ private fun StatusCard(
     Column {
         when {
             state.ksuVersion != null -> {
-                val workingState = buildString {
-                    if (state.isSafeMode) {
-                        append(" [${stringResource(id = R.string.safe_mode)}]")
-                    }
-                    if (state.isLateLoadMode) {
-                        append(" [${stringResource(id = R.string.jailbreak_mode)}]")
-                    }
+                // Report which provider is actually doing the work, instead of
+                // the old kernel-module wording that never said.
+                val workingMode: String? = null
+                val workingText = when (state.activeBackend) {
+                    PrivilegeBackend.NONE -> stringResource(id = R.string.home_backend_none)
+                    else -> state.activeBackend.displayName
                 }
-                val workingMode = when (state.lkmMode) {
-                    null -> null
-                    true -> "LKM"
-                    else -> "GKI"
-                }
-                val workingText = "${stringResource(id = R.string.home_working)}$workingState"
 
                 Row(
                     modifier = Modifier
@@ -333,10 +327,17 @@ private fun StatusCard(
                                     Spacer(Modifier.height(1.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = stringResource(
-                                                R.string.home_working_version,
-                                                "${state.ksuVersion}-${state.kernelUAPIVersion}"
-                                            ),
+                                            text = when (state.activeBackend) {
+                                                PrivilegeBackend.SHIZUKU -> stringResource(
+                                                    R.string.home_backend_role_shizuku, state.backendUid
+                                                )
+                                                PrivilegeBackend.DHIZUKU -> stringResource(
+                                                    R.string.home_backend_role_dhizuku, state.backendUid
+                                                )
+                                                PrivilegeBackend.NONE -> stringResource(
+                                                    R.string.home_backend_role_none
+                                                )
+                                            },
                                             modifier = Modifier.weight(1f, fill = false),
                                             fontSize = 15.sp,
                                         )

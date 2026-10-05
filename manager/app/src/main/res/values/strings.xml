@@ -138,6 +138,12 @@
     <string name="keep_alive_channel_desc">Keeps the hub able to receive authorization requests</string>
     <string name="keep_alive_title">Privilege hub is active</string>
     <string name="keep_alive_text">Listening for authorization requests</string>
+
+    <!-- Home status card: which provider is actually active, and as whom it runs. -->
+    <string name="home_backend_none">Not connected</string>
+    <string name="home_backend_role_shizuku">Runs commands as the ADB shell (uid %1$d)</string>
+    <string name="home_backend_role_dhizuku">Runs commands as the device owner (uid %1$d)</string>
+    <string name="home_backend_role_none">No privilege provider is connected yet</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_profile_template">App Profile template</string>
     <string name="settings_profile_template_summary">Manage local and online template of App Profile.</string>

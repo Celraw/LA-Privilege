@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.latools.privilege.KernelVersion
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.WarningLevel
 import com.latools.privilege.ui.component.dialog.rememberConfirmDialog
 import com.latools.privilege.ui.component.material.ExpressiveScaffold
@@ -213,22 +214,24 @@ private fun StatusCard(
             else -> Icons.Rounded.Block
         }
         val statusTitle = when {
-            ksuActive -> stringResource(R.string.home_working)
+            ksuActive -> when (state.activeBackend) {
+                PrivilegeBackend.NONE -> stringResource(R.string.home_backend_none)
+                else -> state.activeBackend.displayName
+            }
             notInstalled -> stringResource(R.string.home_not_activated)
             else -> stringResource(R.string.home_unsupported)
         }
         val statusSummary = when {
-            ksuActive -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
+            ksuActive -> when (state.activeBackend) {
+                PrivilegeBackend.SHIZUKU -> stringResource(R.string.home_backend_role_shizuku, state.backendUid)
+                PrivilegeBackend.DHIZUKU -> stringResource(R.string.home_backend_role_dhizuku, state.backendUid)
+                PrivilegeBackend.NONE -> stringResource(R.string.home_backend_role_none)
+            }
             notInstalled -> stringResource(R.string.home_click_to_activate)
             else -> stringResource(R.string.home_unsupported_reason)
         }
-        val workingMode = if (ksuActive) {
-            when (state.lkmMode) {
-                null -> ""
-                true -> "LKM"
-                else -> "GKI"
-            }
-        } else ""
+        // The old "LKM/GKI" tag described a kernel module this app no longer has.
+        val workingMode = ""
 
         val statusTrailing: (@Composable () -> Unit)? = if (ksuActive && workingMode.isNotEmpty()) {
             {

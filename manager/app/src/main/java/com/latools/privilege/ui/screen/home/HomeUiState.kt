@@ -2,11 +2,15 @@ package com.latools.privilege.ui.screen.home
 
 import androidx.compose.runtime.Immutable
 import com.latools.privilege.KernelVersion
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.util.module.LatestVersionInfo
 
 @Immutable
 data class HomeUiState(
     val kernelVersion: KernelVersion,
+    /** Which provider is actually usable, and the identity it runs as. */
+    val activeBackend: PrivilegeBackend = PrivilegeBackend.NONE,
+    val backendUid: Int = -1,
     val ksuVersion: Int?,
     val managerUAPIVersion: Int,
     val kernelUAPIVersion: Int?,

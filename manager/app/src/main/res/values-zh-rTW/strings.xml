@@ -159,6 +159,12 @@
     <string name="keep_alive_channel_desc">保持中樞可以接收授權請求</string>
     <string name="keep_alive_title">權限中樞運作中</string>
     <string name="keep_alive_text">正在等待授權請求</string>
+
+    <!-- 首頁狀態卡：目前真正生效的權限提供方，以及它以什麼身分執行 -->
+    <string name="home_backend_none">未連線</string>
+    <string name="home_backend_role_shizuku">以 ADB shell 身分執行命令（uid %1$d）</string>
+    <string name="home_backend_role_dhizuku">以裝置擁有者身分執行命令（uid %1$d）</string>
+    <string name="home_backend_role_none">尚未連線任何權限提供方</string>
     <string name="log_saved">已儲存運作日誌</string>
     <string name="processing">處理中…</string>
     <string name="refresh_pulling">下拉刷新</string>
