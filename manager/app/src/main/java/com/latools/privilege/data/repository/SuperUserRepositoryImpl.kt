@@ -30,12 +30,16 @@ class SuperUserRepositoryImpl : SuperUserRepository {
                 val pm = privilegeApp.packageManager
                 val start = SystemClock.elapsedRealtime()
 
+                // GET_PERMISSIONS so the authorization screen can tell which
+                // apps actually declare a Shizuku / Dhizuku API permission.
                 val packages: List<PackageInfo> =
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
+                        pm.getInstalledPackages(
+                            PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+                        )
                     } else {
                         @Suppress("DEPRECATION")
-                        pm.getInstalledPackages(0)
+                        pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
                     }
 
                 val apps = packages.filter { pkg ->

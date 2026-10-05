@@ -258,11 +258,14 @@ class SuperUserViewModel(
 
         return list.filter {
             if (it.packageName == privilegeApp.packageName) return@filter false
-            // UID 1053 is the single system-wide WebView zygote (primary user only).
-            if (it.isWebViewZygote) return@filter true
+            // Apps the user already authorised stay visible so that access can
+            // be revoked; everything else has to earn its place on the list.
             if (it.allowSu || it.hasCustomProfile) {
                 return@filter true
             }
+            // Only apps that declare a Shizuku / Dhizuku API permission can call
+            // the hub at all, so listing every installed app is just noise.
+            if (!it.requestsPrivilegeApi) return@filter false
             val userFilter = !currentState.showOnlyPrimaryUserApps || it.uid / 100000 == 0
             val isSystemApp = it.packageInfo.applicationInfo!!.flags.and(ApplicationInfo.FLAG_SYSTEM) != 0
             val typeFilter = it.uid == 2000
@@ -336,9 +339,13 @@ class SuperUserViewModel(
 
             repo.getAppList().onSuccess { (newApps, ids) ->
                 val (cachedGroups, grouped) = withContext(Dispatchers.IO) {
-                    val cached = buildCachedGroups(newApps)
+                    // Filter once and reuse: the search index must see exactly the
+                    // same set of apps as the list, otherwise searching would
+                    // reveal the entries this screen deliberately hides.
+                    val visibleApps = filterApps(newApps)
+                    val cached = buildCachedGroups(visibleApps)
                     val umountByUid = cached.associate { it.uid to it.shouldUmount }
-                    cached to buildGroups(filterApps(newApps)) { umountByUid[it] ?: PrivilegeApi.uidShouldUmount(it) }
+                    cached to buildGroups(visibleApps) { umountByUid[it] ?: PrivilegeApi.uidShouldUmount(it) }
                 }
 
                 // Update cache for static method
@@ -371,9 +378,10 @@ class SuperUserViewModel(
                 synchronized(appsLock) { cachedApps = updatedApps }
 
                 val (cachedGroups, grouped) = withContext(Dispatchers.IO) {
-                    val cached = buildCachedGroups(updatedApps)
+                    val visibleApps = filterApps(updatedApps)
+                    val cached = buildCachedGroups(visibleApps)
                     val umountByUid = cached.associate { it.uid to it.shouldUmount }
-                    val visible = buildGroups(filterApps(updatedApps)) {
+                    val visible = buildGroups(visibleApps) {
                         umountByUid[it] ?: PrivilegeApi.uidShouldUmount(it)
                     }
                     val result = if (resort) {
