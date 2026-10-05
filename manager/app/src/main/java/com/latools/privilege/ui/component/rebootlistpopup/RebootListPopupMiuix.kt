@@ -6,8 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
-import com.latools.privilege.ui.component.KsuIsValid
 import com.latools.privilege.ui.component.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -24,7 +24,7 @@ fun RebootListPopupMiuix(
     alignment: PopupPositionProvider.Align = PopupPositionProvider.Align.TopEnd
 ) {
     val showTopPopup = remember { mutableStateOf(false) }
-    KsuIsValid {
+    if (PrivilegeApi.isManager) {
         val onReboot = rememberRebootAction()
         IconButton(
             modifier = modifier,

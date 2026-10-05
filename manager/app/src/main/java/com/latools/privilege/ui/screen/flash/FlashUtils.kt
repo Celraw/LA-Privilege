@@ -5,42 +5,19 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Adb
-import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.RemoveModerator
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
-import com.latools.privilege.R
 import com.latools.privilege.ui.util.FlashResult
-import com.latools.privilege.ui.util.LkmSelection
-import com.latools.privilege.ui.util.downloadBoot
 import com.latools.privilege.ui.util.flashModule
-import com.latools.privilege.ui.util.installBoot
-import com.latools.privilege.ui.util.restoreBoot
-import com.latools.privilege.ui.util.uninstallPermanently
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.time.Duration.Companion.milliseconds
 
 enum class FlashingStatus {
     FLASHING,
@@ -48,56 +25,10 @@ enum class FlashingStatus {
     FAILED
 }
 
-enum class UninstallType(val icon: ImageVector, val title: Int, val message: Int) {
-    TEMPORARY(
-        Icons.Rounded.RemoveModerator,
-        R.string.settings_uninstall_temporary,
-        R.string.settings_uninstall_temporary_message
-    ),
-    PERMANENT(
-        Icons.Rounded.DeleteForever,
-        R.string.settings_uninstall_permanent,
-        R.string.settings_uninstall_permanent_message
-    ),
-    RESTORE_STOCK_IMAGE(
-        Icons.Rounded.RestartAlt,
-        R.string.settings_restore_stock_image,
-        R.string.settings_restore_stock_image_message
-    ),
-    NONE(Icons.Rounded.Adb, 0, 0)
-}
-
 @Parcelize
 sealed class FlashIt : Parcelable {
     @Parcelize
-    data class FlashBoot(
-        val boot: Uri? = null,
-        val lkm: LkmSelection,
-        val ota: Boolean,
-        val partition: String? = null,
-        val allowShell: Boolean = false,
-        val enableAdb: Boolean = false,
-        val backup: Boolean = false,
-    ) : FlashIt()
-
-    @Parcelize
-    data class DownloadBoot(
-        val url: String,
-        val partition: String,
-        val lkm: LkmSelection,
-        val allowShell: Boolean = false,
-        val enableAdb: Boolean = false,
-        val backup: Boolean = false,
-    ) : FlashIt()
-
-    @Parcelize
     data class FlashModules(val uris: List<Uri>) : FlashIt()
-
-    @Parcelize
-    data object FlashRestore : FlashIt()
-
-    @Parcelize
-    data object FlashUninstall : FlashIt()
 }
 
 fun flashModulesSequentially(
@@ -121,35 +52,9 @@ fun flashIt(
     onStderr: (String) -> Unit
 ): FlashResult {
     return when (flashIt) {
-        is FlashIt.FlashBoot -> installBoot(
-            flashIt.boot,
-            flashIt.lkm,
-            flashIt.ota,
-            flashIt.partition,
-            flashIt.allowShell,
-            flashIt.enableAdb,
-            flashIt.backup,
-            onStdout,
-            onStderr
-        )
-
-        is FlashIt.DownloadBoot -> downloadBoot(
-            flashIt.url,
-            flashIt.partition,
-            flashIt.lkm,
-            flashIt.allowShell,
-            flashIt.enableAdb,
-            flashIt.backup,
-            onStdout,
-            onStderr
-        )
-
         is FlashIt.FlashModules -> {
             flashModulesSequentially(flashIt.uris, onStdout, onStderr)
         }
-
-        FlashIt.FlashRestore -> restoreBoot(onStdout, onStderr)
-        FlashIt.FlashUninstall -> uninstallPermanently(onStdout, onStderr)
     }
 }
 
@@ -159,12 +64,10 @@ fun FlashEffect(
     text: String,
     logContent: StringBuilder,
     onTextUpdate: (String) -> Unit,
-    onShowRebootChange: (Boolean) -> Unit,
     onFlashingStatusChange: (FlashingStatus) -> Unit,
-    enabled: Boolean = true
 ) {
-    LaunchedEffect(enabled) {
-        if (!enabled || text.isNotEmpty()) {
+    LaunchedEffect(Unit) {
+        if (text.isNotEmpty()) {
             return@LaunchedEffect
         }
         var currentText = text
@@ -172,7 +75,7 @@ fun FlashEffect(
         withContext(Dispatchers.IO) {
             flashIt(flashIt, onStdout = {
                 val tempText = "$it\n"
-                if (tempText.startsWith("[H[J")) { // clear command
+                if (tempText.startsWith("\u001B[H\u001B[J")) { // clear command
                     currentText = tempText.substring(6)
                 } else {
                     currentText += tempText
@@ -188,13 +91,6 @@ fun FlashEffect(
                     currentText += "Error code: $code.\n $err Please save and check the log.\n"
                     mainHandler.post {
                         onTextUpdate(currentText)
-                    }
-                }
-                if (showReboot) {
-                    currentText += "\n\n\n"
-                    mainHandler.post {
-                        onTextUpdate(currentText)
-                        onShowRebootChange(true)
                     }
                 }
                 mainHandler.post {
@@ -222,50 +118,4 @@ fun saveLog(
             showMessage("Log saved to ${file.absolutePath}")
         }
     }
-}
-
-private const val JAILBREAK_WARNING_COUNTDOWN = 10
-
-@Composable
-fun JailbreakFlashWarningDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    var countdown by remember { mutableIntStateOf(JAILBREAK_WARNING_COUNTDOWN) }
-
-    LaunchedEffect(Unit) {
-        while (countdown > 0) {
-            delay(1000.milliseconds)
-            countdown--
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(android.R.string.dialog_alert_title)) },
-        text = {
-            Text(
-                stringResource(R.string.jailbreak_flash_warning),
-                style = MaterialTheme.typography.bodyMedium
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                enabled = countdown == 0
-            ) {
-                Text(
-                    if (countdown > 0)
-                        stringResource(R.string.jailbreak_flash_warning_countdown, countdown)
-                    else
-                        stringResource(R.string.install_next)
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        }
-    )
 }

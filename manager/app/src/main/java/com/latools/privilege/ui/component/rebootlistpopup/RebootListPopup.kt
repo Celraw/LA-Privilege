@@ -6,12 +6,9 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
-import com.latools.privilege.ui.component.dialog.rememberConfirmDialog
 import com.latools.privilege.ui.util.reboot
 
 data class RebootListOption(
@@ -39,22 +36,10 @@ fun getRebootListOption(): List<RebootListOption> {
     }
 }
 
-/** Reboots on selection, but confirms first in jailbreak mode where a plain reboot drops root. */
+/** Reboots on selection. */
 @Composable
 fun rememberRebootAction(): (String) -> Unit {
-    val title = stringResource(R.string.reboot)
-    val message = stringResource(R.string.jailbreak_reboot_warning)
-    val confirmDialog = rememberConfirmDialog(onConfirm = { reboot() })
-
-    return remember(title, message, confirmDialog) {
-        { reason ->
-            if (PrivilegeApi.isLateLoadMode && reason.isEmpty()) {
-                confirmDialog.showConfirm(title = title, content = message)
-            } else {
-                reboot(reason)
-            }
-        }
-    }
+    return remember { { reason: String -> reboot(reason) } }
 }
 
 @Composable

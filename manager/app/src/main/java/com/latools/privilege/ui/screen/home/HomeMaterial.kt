@@ -1,13 +1,7 @@
 package com.latools.privilege.ui.screen.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -18,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,9 +26,6 @@ import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
@@ -60,19 +50,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.latools.privilege.KernelVersion
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
 import com.latools.privilege.privilege.PrivilegeBackend
-import com.latools.privilege.ui.component.WarningLevel
-import com.latools.privilege.ui.component.dialog.rememberConfirmDialog
 import com.latools.privilege.ui.component.material.ExpressiveScaffold
 import com.latools.privilege.ui.component.material.SegmentedColumn
 import com.latools.privilege.ui.component.material.SegmentedListItem
-import com.latools.privilege.ui.component.material.TonalCard
 import com.latools.privilege.ui.component.material.expressiveTopAppBarColors
 import com.latools.privilege.ui.component.rebootlistpopup.RebootListPopup
-import com.latools.privilege.ui.component.statustag.StatusTag
 
 @Composable
 fun HomePagerMaterial(
@@ -94,42 +79,6 @@ fun HomePagerMaterial(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            if (state.checkUpdateEnabled) {
-                UpdateCard(state = state, actions = actions)
-            }
-            if (state.showManagerPrBuildWarning) {
-                WarningCard(stringResource(id = R.string.home_pr_build_warning), level = WarningLevel.Notice)
-            } else if (state.showKernelPrBuildWarning) {
-                WarningCard(stringResource(id = R.string.home_pr_kernel_warning), level = WarningLevel.Notice)
-            }
-            if (state.showGkiWarning) {
-                WarningCard(stringResource(id = R.string.home_gki_warning), level = WarningLevel.Notice)
-            }
-            if (state.requiresNewKernel) {
-                WarningCard(
-                    stringResource(
-                        id = if (state.lkmMode == true) R.string.require_kernel_version else R.string.require_kernel_version_gki
-                    ),
-                    onClick = if (state.lkmMode == true) actions.onInstallClick else null
-                )
-            }
-            if (state.requiresNewManager) {
-                WarningCard(
-                    stringResource(
-                        id = R.string.require_manager_version
-                    )
-                )
-            }
-            if (state.showLkmUpdate) {
-                WarningCard(
-                    message = stringResource(R.string.home_lkm_update_available),
-                    level = WarningLevel.Notice,
-                    onClick = actions.onInstallClick,
-                )
-            }
-            if (state.showRootWarning) {
-                WarningCard(stringResource(id = R.string.grant_root_failed))
-            }
             StatusCard(
                 state = state,
                 actions = actions,
@@ -142,39 +91,6 @@ fun HomePagerMaterial(
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
                 )
             )
-        }
-    }
-}
-
-@Composable
-private fun UpdateCard(
-    state: HomeUiState,
-    actions: HomeActions,
-) {
-    val newVersion = state.latestVersionInfo
-    val title = stringResource(id = R.string.module_changelog)
-    val updateText = stringResource(id = R.string.module_update)
-
-    AnimatedVisibility(
-        visible = state.hasUpdate,
-        enter = fadeIn() + expandVertically(),
-        exit = shrinkVertically() + fadeOut()
-    ) {
-        val updateDialog = rememberConfirmDialog(onConfirm = { actions.onOpenUrl(newVersion.downloadUrl) })
-        WarningCard(
-            message = stringResource(id = R.string.new_version_available, newVersion.versionCode),
-            level = WarningLevel.Notice
-        ) {
-            if (newVersion.changelog.isEmpty()) {
-                actions.onOpenUrl(newVersion.downloadUrl)
-            } else {
-                updateDialog.showConfirm(
-                    title = title,
-                    content = newVersion.changelog,
-                    markdown = true,
-                    confirm = updateText
-                )
-            }
         }
     }
 }
@@ -199,7 +115,6 @@ private fun StatusCard(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         val ksuActive = state.ksuVersion != null
-        val notInstalled = !ksuActive && state.kernelVersion.isGKI()
 
         val containerColor = if (ksuActive) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -208,87 +123,44 @@ private fun StatusCard(
         }
         val contentColor = MaterialTheme.colorScheme.contentColorFor(containerColor)
 
-        val statusIcon = when {
-            ksuActive -> Icons.Rounded.CheckCircle
-            notInstalled -> Icons.Rounded.Warning
-            else -> Icons.Rounded.Block
-        }
-        val statusTitle = when {
-            ksuActive -> when (state.activeBackend) {
+        val statusIcon = if (ksuActive) Icons.Rounded.CheckCircle else Icons.Rounded.Block
+        val statusTitle = if (ksuActive) {
+            when (state.activeBackend) {
                 PrivilegeBackend.NONE -> stringResource(R.string.home_backend_none)
                 else -> state.activeBackend.displayName
             }
-            notInstalled -> stringResource(R.string.home_not_activated)
-            else -> stringResource(R.string.home_unsupported)
+        } else {
+            stringResource(R.string.home_unsupported)
         }
-        val statusSummary = when {
-            ksuActive -> when (state.activeBackend) {
+        val statusSummary = if (ksuActive) {
+            when (state.activeBackend) {
                 PrivilegeBackend.SHIZUKU -> stringResource(R.string.home_backend_role_shizuku, state.backendUid)
                 PrivilegeBackend.DHIZUKU -> stringResource(R.string.home_backend_role_dhizuku, state.backendUid)
                 PrivilegeBackend.NONE -> stringResource(R.string.home_backend_role_none)
             }
-            notInstalled -> stringResource(R.string.home_click_to_activate)
-            else -> stringResource(R.string.home_unsupported_reason)
+        } else {
+            stringResource(R.string.home_unsupported_reason)
         }
-        // The old "LKM/GKI" tag described a kernel module this app no longer has.
-        val workingMode = ""
-
-        val statusTrailing: (@Composable () -> Unit)? = if (ksuActive && workingMode.isNotEmpty()) {
-            {
-                StatusTag(
-                    label = workingMode,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    backgroundColor = MaterialTheme.colorScheme.primary
-                )
-            }
-        } else if (notInstalled && state.isSELinuxPermissive) {
-            {
-                Button(
-                    onClick = actions.onJailbreakClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text(stringResource(R.string.home_jailbreak))
-                }
-            }
-        } else null
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = containerColor,
             contentColor = contentColor,
             shape = MaterialTheme.shapes.large,
-            onClick = {
-                if (!state.isLateLoadMode) {
-                    actions.onInstallClick()
-                }
-            }
+            onClick = { actions.onInstallClick() }
         ) {
             ListItem(
                 modifier = Modifier,
                 leadingContent = {
                     Icon(statusIcon, contentDescription = statusTitle)
                 },
-                trailingContent = statusTrailing,
+                trailingContent = null,
                 overlineContent = null,
                 supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusSummary,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (state.showCustomLkmBadge) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(R.string.home_lkm_custom),
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            )
-                        }
-                    }
+                    Text(
+                        text = statusSummary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 },
                 verticalAlignment = Alignment.CenterVertically,
                 colors = ListItemDefaults.colors(
@@ -300,61 +172,13 @@ private fun StatusCard(
                 ),
                 elevation = ListItemDefaults.elevation(),
                 content = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusTitle,
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                        if (ksuActive && state.isSafeMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.safe_mode),
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                backgroundColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        }
-                        if (ksuActive && state.isLateLoadMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.jailbreak_mode),
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                backgroundColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        }
-                    }
+                    Text(
+                        text = statusTitle,
+                        style = MaterialTheme.typography.titleMediumEmphasized
+                    )
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun WarningCard(
-    message: String,
-    level: WarningLevel = WarningLevel.Error,
-    onClick: (() -> Unit)? = null
-) {
-    val containerColor = when (level) {
-        WarningLevel.Error -> MaterialTheme.colorScheme.errorContainer
-        WarningLevel.Notice -> MaterialTheme.colorScheme.tertiaryContainer
-    }
-    val content = @Composable {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.contentColorFor(containerColor)
-            )
-        }
-    }
-    if (onClick != null) {
-        TonalCard(containerColor = containerColor, onClick = onClick, content = content)
-    } else {
-        TonalCard(containerColor = containerColor, content = content)
     }
 }
 
@@ -488,7 +312,7 @@ private fun InfoCard(
 @Composable
 private fun StatusCardActivatedPreview() {
     StatusCard(
-        state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true),
+        state = previewHomeScreenState(ksuVersion = 12345),
         actions = HomeActions({}, {})
     )
 }
@@ -496,23 +320,14 @@ private fun StatusCardActivatedPreview() {
 @Preview(name = "Not Activated")
 @Composable
 private fun StatusCardNotActivatedPreview() {
-    StatusCard(state = previewHomeScreenState(ksuVersion = null, lkmMode = null), actions = HomeActions({}, {}))
+    StatusCard(state = previewHomeScreenState(ksuVersion = null), actions = HomeActions({}, {}))
 }
 
 @Preview(name = "Permissive")
 @Composable
 private fun StatusCardPermissivePreview() {
     StatusCard(
-        state = previewHomeScreenState(ksuVersion = null, lkmMode = null, selinuxStatus = "Permissive"),
-        actions = HomeActions({}, {})
-    )
-}
-
-@Preview(name = "Jailbreak")
-@Composable
-private fun StatusCardJailbreakPreview() {
-    StatusCard(
-        state = previewHomeScreenState(ksuVersion = 12345, lkmMode = true, isLateLoadMode = true),
+        state = previewHomeScreenState(ksuVersion = null, selinuxStatus = "Permissive"),
         actions = HomeActions({}, {})
     )
 }
@@ -533,9 +348,6 @@ private val previewUriHandler = object : UriHandler {
 @Composable
 private fun HomeScreenPreviewContent(
     ksuVersion: Int?,
-    lkmMode: Boolean?,
-    isSafeMode: Boolean = false,
-    isLateLoadMode: Boolean = false,
     selinuxStatus: String = "Enforcing",
 ) {
     CompositionLocalProvider(LocalUriHandler provides previewUriHandler) {
@@ -547,9 +359,6 @@ private fun HomeScreenPreviewContent(
             StatusCard(
                 state = previewHomeScreenState(
                     ksuVersion = ksuVersion,
-                    lkmMode = lkmMode,
-                    isSafeMode = isSafeMode,
-                    isLateLoadMode = isLateLoadMode,
                     selinuxStatus = selinuxStatus,
                 ),
                 actions = actions
@@ -563,50 +372,25 @@ private fun HomeScreenPreviewContent(
 @Preview(name = "Home Activated", showBackground = true)
 @Composable
 private fun HomeScreenActivatedPreview() {
-    HomeScreenPreviewContent(ksuVersion = 12345, lkmMode = true)
+    HomeScreenPreviewContent(ksuVersion = 12345)
 }
 
 @Preview(name = "Home Not Activated", showBackground = true)
 @Composable
 private fun HomeScreenNotActivatedPreview() {
-    HomeScreenPreviewContent(ksuVersion = null, lkmMode = null)
+    HomeScreenPreviewContent(ksuVersion = null)
 }
 
 @Preview(name = "Home Permissive", showBackground = true)
 @Composable
 private fun HomeScreenPermissivePreview() {
-    HomeScreenPreviewContent(ksuVersion = null, lkmMode = null, selinuxStatus = "Permissive")
-}
-
-@Preview(name = "Home Jailbreak", showBackground = true)
-@Composable
-private fun HomeScreenJailbreakPreview() {
-    HomeScreenPreviewContent(ksuVersion = 12345, lkmMode = true, isLateLoadMode = true)
+    HomeScreenPreviewContent(ksuVersion = null, selinuxStatus = "Permissive")
 }
 
 private fun previewHomeScreenState(
     ksuVersion: Int?,
-    lkmMode: Boolean?,
-    isSafeMode: Boolean = false,
-    isLateLoadMode: Boolean = false,
     selinuxStatus: String = "Enforcing",
 ) = HomeUiState(
-    kernelVersion = KernelVersion(6, 1, 0),
     ksuVersion = ksuVersion,
-    lkmMode = lkmMode,
-    isLkmBundled = lkmMode == true,
-    isManager = true,
-    isManagerPrBuild = false,
-    isKernelPrBuild = false,
-    requiresNewKernel = false,
-    requiresNewManager = false,
-    isRootAvailable = ksuVersion != null,
-    isSafeMode = isSafeMode,
-    isLateLoadMode = isLateLoadMode,
-    checkUpdateEnabled = false,
-    latestVersionInfo = com.latools.privilege.ui.util.module.LatestVersionInfo(),
-    currentManagerVersionCode = 10000,
     systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
-    kernelUAPIVersion = 1,
-    managerUAPIVersion = 1,
 )

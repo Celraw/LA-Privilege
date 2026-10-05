@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="superuser_grant_title">权限授予</string>
+    <string name="superuser_grant_shizuku">Shizuku（ADB shell 身份）</string>
+    <string name="superuser_grant_dhizuku">Dhizuku（设备所有者）</string>
+    <string name="superuser_grant_not_declared">该应用未声明对应的 API 权限。</string>
+</resources>

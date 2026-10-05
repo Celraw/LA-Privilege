@@ -1,29 +1,15 @@
 package com.latools.privilege.data.repository
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
-import android.util.Log
 import androidx.core.content.edit
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.latools.privilege.PrivilegeApi
-import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilegeApp
 import com.latools.privilege.ui.UiMode
 import com.latools.privilege.ui.screen.modulerepo.RepoSort
-import com.latools.privilege.ui.util.execKsud
-import com.latools.privilege.ui.util.getFeaturePersistValue
-import com.latools.privilege.ui.util.getFeatureStatus
 import java.security.SecureRandom
 
 private const val SETTINGS_PREFS = "settings"
-private const val KEY_USE_SOFT_REBOOT = "soft_reboot"
-
-/** Prefer soft reboot: always in jailbreak mode, or when the setting is enabled. */
-fun isSoftRebootPreferred(): Boolean =
-    PrivilegeApi.isLateLoadMode || privilegeApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
-        .getBoolean(KEY_USE_SOFT_REBOOT, false)
 
 class SettingsRepositoryImpl : SettingsRepository {
 
@@ -39,10 +25,6 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var uiMode: String
         get() = prefs.getString("ui_mode", UiMode.DEFAULT_VALUE) ?: UiMode.DEFAULT_VALUE
         set(value) = prefs.edit { putString("ui_mode", value) }
-
-    override var checkUpdate: Boolean
-        get() = prefs.getBoolean("check_update", true)
-        set(value) = prefs.edit { putBoolean("check_update", value) }
 
     override var checkModuleUpdate: Boolean
         get() = prefs.getBoolean("module_check_update", true)
@@ -136,24 +118,6 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getInt("superuser_sort_option", 0)
         set(value) = prefs.edit { putInt("superuser_sort_option", value) }
 
-    override var suLogFilters: Set<String>?
-        get() = prefs.getStringSet("sulog_filters", null)?.toSet()
-        set(filters) = prefs.edit { putStringSet("sulog_filters", filters) }
-
-    override var autoJailbreak: Boolean
-        get() = prefs.getBoolean("auto_jailbreak", false)
-        set(value) {
-            // Late-load ("jailbreak") no longer exists; the flag is kept so old
-            // preferences keep loading, but nothing is scheduled.
-            prefs.edit {
-                putBoolean("auto_jailbreak", value)
-            }
-        }
-
-    override var useSoftReboot: Boolean
-        get() = prefs.getBoolean(KEY_USE_SOFT_REBOOT, false)
-        set(value) = prefs.edit { putBoolean(KEY_USE_SOFT_REBOOT, value) }
-
     override val intentToken: String
         get() {
         val existing = prefs.getString(INTENT_TOKEN_KEY, null)
@@ -162,57 +126,5 @@ class SettingsRepositoryImpl : SettingsRepository {
             .joinToString(separator = "") { "%02x".format(it) }
         prefs.edit { putString(INTENT_TOKEN_KEY, token) }
         return token
-    }
-
-    override suspend fun getSuCompatStatus(): String = getFeatureStatus("su_compat")
-
-    override suspend fun getSuCompatPersistValue(): Long? = getFeaturePersistValue("su_compat")
-
-    override fun isSuEnabled(): Boolean = PrivilegeApi.isSuEnabled()
-
-    override fun setSuEnabled(enabled: Boolean): Boolean = PrivilegeApi.setSuEnabled(enabled)
-
-    override fun setSuCompatModePref(mode: Int) = prefs.edit { putInt("su_compat_mode", mode) }
-
-    override fun getSuCompatModePref(): Int = prefs.getInt("su_compat_mode", 0)
-
-    override suspend fun getKernelUmountStatus(): String = getFeatureStatus("kernel_umount")
-
-    override fun isKernelUmountEnabled(): Boolean = PrivilegeApi.isKernelUmountEnabled()
-
-    override fun setKernelUmountEnabled(enabled: Boolean): Boolean = PrivilegeApi.setKernelUmountEnabled(enabled)
-
-    override suspend fun getSelinuxHideStatus(): String = getFeatureStatus("selinux_hide")
-
-    override fun isSelinuxHideEnabled(): Boolean = PrivilegeApi.isSelinuxHideEnabled()
-
-    override fun setSelinuxHideEnabled(enabled: Boolean): Int = PrivilegeApi.setSelinuxHideEnabled(enabled)
-
-    override suspend fun getSulogStatus(): String = getFeatureStatus("sulog")
-
-    override suspend fun getSulogPersistValue(): Long? = getFeaturePersistValue("sulog")
-
-    override fun setSulogEnabled(enabled: Boolean): Boolean = execKsud("feature set sulog ${if (enabled) 1 else 0}", true)
-
-    override suspend fun getAdbRootStatus(): String = getFeatureStatus("adb_root")
-
-    override suspend fun getAdbRootPersistValue(): Long? = getFeaturePersistValue("adb_root")
-
-    override fun setAdbRootEnabled(enabled: Boolean): Boolean =
-        if (execKsud("feature set adb_root ${if (enabled) 1 else 0}", true)) {
-            PrivilegeManager.exec("setprop ctl.restart adbd")
-            true
-        } else {
-            false
-        }
-
-    override fun isDefaultUmountModules(): Boolean = PrivilegeApi.isDefaultUmountModules()
-
-    override fun setDefaultUmountModules(enabled: Boolean): Boolean = PrivilegeApi.setDefaultUmountModules(enabled)
-
-    override fun isLkmMode(): Boolean = PrivilegeApi.isLkmMode
-
-    override fun execKsudFeatureSave() {
-        execKsud("feature save", true)
     }
 }

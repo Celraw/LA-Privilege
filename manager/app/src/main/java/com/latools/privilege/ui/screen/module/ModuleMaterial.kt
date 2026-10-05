@@ -129,7 +129,6 @@ import kotlinx.coroutines.launch
 import com.latools.privilege.R
 import com.latools.privilege.data.model.Module
 import com.latools.privilege.data.model.ModuleUpdateInfo
-import com.latools.privilege.data.repository.isSoftRebootPreferred
 import com.latools.privilege.ui.component.ObserveAsEvents
 import com.latools.privilege.ui.component.ScrollToTopOnChange
 import com.latools.privilege.ui.component.dialog.rememberConfirmDialog
@@ -252,19 +251,16 @@ fun ModulePagerMaterial(
                 // Cancel the previous reboot snackbar so a new one replaces it instead of queueing
                 snackbarJob.value?.cancel()
                 snackBarHost.currentSnackbarData?.dismiss()
-                // Soft reboot keeps the jailbreak and still applies module changes
-                val softReboot = isSoftRebootPreferred()
                 snackbarJob.value = scope.launch {
                     val result = snackBarHost.showSnackbar(
                         message = event.message,
-                        actionLabel = resource.getString(if (softReboot) R.string.reboot_soft else R.string.reboot),
+                        actionLabel = resource.getString(R.string.reboot),
                         duration = SnackbarDuration.Long
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        reboot(if (softReboot) "soft_reboot" else "")
+                        reboot("")
                     }
-                }
-            }
+                }            }
         }
     }
 

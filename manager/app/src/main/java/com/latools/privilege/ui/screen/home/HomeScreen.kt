@@ -64,13 +64,6 @@ fun HomePager(
     val actions = HomeActions(
         onInstallClick = { navigator.push(Route.Install) },
         onOpenUrl = uriHandler::openUri,
-        onJailbreakClick = {
-            // "jailbreak" (late-load) is gone: connect the privilege backend instead.
-            loadingDialog.showLoading()
-            PrivilegeManager.refresh()
-            PrivilegeManager.requestPermission()
-            loadingDialog.hide()
-        },
     )
 
     when (LocalUiMode.current) {

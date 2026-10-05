@@ -21,7 +21,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
 import com.latools.privilege.data.model.Module
 import com.latools.privilege.data.model.ModuleUpdateInfo
@@ -122,11 +121,9 @@ class ModuleViewModel(
     fun refreshEnvironmentState() {
         viewModelScope.launch {
             val magiskInstalled = withContext(Dispatchers.IO) { hasMagisk() }
-            val isSafeMode = PrivilegeApi.isSafeMode
             _uiState.update {
                 it.copy(
                     magiskInstalled = magiskInstalled,
-                    isSafeMode = isSafeMode,
                 )
             }
         }

@@ -90,10 +90,6 @@ fun getBugreportFile(context: Context): File {
 
         val ksuKernel = PrivilegeApi.version
         pw.println("KernelSU: $ksuKernel")
-        val safeMode = PrivilegeApi.isSafeMode
-        pw.println("SafeMode: $safeMode")
-        val lkmMode = PrivilegeApi.isLkmMode
-        pw.println("LKM: $lkmMode")
     }
 
     // modules

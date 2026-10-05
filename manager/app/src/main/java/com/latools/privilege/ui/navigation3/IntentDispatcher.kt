@@ -3,7 +3,6 @@ package com.latools.privilege.ui.navigation3
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -150,7 +149,6 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val navigator = LocalNavigator.current
-    val isSafeMode = PrivilegeApi.isSafeMode
     val isManager = PrivilegeApi.isManager
     var pendingZipInstall by rememberSaveable(stateSaver = PendingAction.InstallModule.InstallModuleSaver) { mutableStateOf(null) }
 
@@ -170,14 +168,6 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
 
         when (action) {
             is PendingAction.InstallModule -> {
-                if (isSafeMode) {
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.safe_mode_module_disabled),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    return@CollectIntentChannel
-                }
                 if (action.requiresConfirmation) {
                     pendingZipInstall = action
                     installDialog.showConfirm(

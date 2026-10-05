@@ -5,13 +5,10 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Environment
-import android.os.Parcelable
 import android.provider.OpenableColumns
 import android.util.Log
 import kotlinx.coroutines.runBlocking
-import kotlinx.parcelize.Parcelize
 import com.latools.privilege.PrivilegeApi
-import com.latools.privilege.core.tasks.ProbeResult
 import com.latools.privilege.module.AxModuleManager
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilege.ShellResult
@@ -39,21 +36,8 @@ object KsuCli {
     val isReady: Boolean get() = PrivilegeManager.status.value.connected
 }
 
-/** A privileged backend is available. */
-fun rootAvailable(): Boolean = PrivilegeManager.status.value.connected
-
 /** Run a raw shell command through the active backend. */
 fun execCommand(command: String): ShellResult = PrivilegeManager.exec(command)
-
-/**
- * Legacy entry point: callers pass a ksud sub-command such as
- * `feature set sulog 1`. There is no ksud anymore, so this just reports
- * whether the backend accepted a command.
- */
-fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false): Boolean {
-    Log.i(TAG, "execKsud($args) is a no-op in the Shizuku/Dhizuku backend")
-    return PrivilegeManager.status.value.connected
-}
 
 fun Uri.getFileName(context: Context): String? {
     var fileName: String? = null
@@ -66,11 +50,6 @@ fun Uri.getFileName(context: Context): String? {
         }
     }
     return fileName
-}
-
-/** Kept for callers that still flash a KernelSU image; unsupported now. */
-fun install() {
-    Log.i(TAG, "install(): kernel installation is not supported in this build")
 }
 
 // ---- modules ---------------------------------------------------------------
@@ -159,65 +138,6 @@ fun runModuleAction(
     result.isSuccess
 }
 
-// ---- boot image operations (no longer supported) ---------------------------
-
-@Parcelize
-sealed class LkmSelection : Parcelable {
-    @Parcelize
-    data class LkmUri(val uri: Uri) : LkmSelection()
-
-    @Parcelize
-    data class KmiString(val value: String) : LkmSelection()
-
-    @Parcelize
-    data object KmiNone : LkmSelection()
-}
-
-private fun unsupported(): FlashResult {
-    val message = "本版本不再支持内核/引导镜像刷写（已移除 Root 能力）"
-    Log.i(TAG, message)
-    return FlashResult(-1, message, false)
-}
-
-fun restoreBoot(onStdout: (String) -> Unit, onStderr: (String) -> Unit): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
-fun uninstallPermanently(onStdout: (String) -> Unit, onStderr: (String) -> Unit): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
-fun installBoot(
-    bootUri: Uri?,
-    lkm: LkmSelection,
-    ota: Boolean,
-    partition: String?,
-    allowShell: Boolean,
-    enableAdb: Boolean,
-    forceBackup: Boolean,
-    onStdout: (String) -> Unit,
-    onStderr: (String) -> Unit,
-): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
-fun downloadBoot(
-    url: String,
-    partition: String,
-    lkm: LkmSelection,
-    allowShell: Boolean,
-    enableAdb: Boolean,
-    forceBackup: Boolean,
-    onStdout: (String) -> Unit,
-    onStderr: (String) -> Unit,
-): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
 // ---- device control --------------------------------------------------------
 
 fun reboot(reason: String = "") {
@@ -248,26 +168,6 @@ fun restartApp(packageName: String, userId: Int? = null) {
     launchApp(packageName, userId)
 }
 
-// ---- legacy feature probes -------------------------------------------------
-
-suspend fun getFeatureStatus(feature: String): String = ""
-
-suspend fun getFeaturePersistValue(feature: String): Long? = null
-
-fun isSepolicyValid(rules: String?): Boolean = true
-
-fun getSepolicy(pkg: String): String = ""
-
-fun setSepolicy(pkg: String, rules: String): Boolean = false
-
-fun listAppProfileTemplates(): List<String> = emptyList()
-
-fun getAppProfileTemplate(id: String): String = ""
-
-fun setAppProfileTemplate(id: String, template: String): Boolean = false
-
-fun deleteAppProfileTemplate(id: String): Boolean = false
-
 // ---- misc ------------------------------------------------------------------
 
 fun hasMagisk(): Boolean = false
@@ -286,9 +186,3 @@ suspend fun getAvailablePartitions(): List<String> = emptyList()
 
 internal fun downloadsDir(): File =
     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-
-/**
- * Kept for the install screen. Probing a remote boot image was part of the
- * kernel flashing flow, which no longer exists here.
- */
-suspend fun probeRemoteBootPartitions(url: String): ProbeResult = ProbeResult(emptyList(), null)

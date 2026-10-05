@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.ui.component.SearchStatus
 import com.latools.privilege.ui.LocalUiMode
@@ -81,13 +83,12 @@ fun SuperUserPager(
     val onToggleShowOnlyPrimaryUserApps: () -> Unit = {
         viewModel.toggleShowOnlyPrimaryUserApps()
     }
-    val onOpenProfile: (GroupedApps) -> Unit = { group ->
-        navigator.push(Route.AppProfile(group.uid))
-        viewModel.markNeedRefresh()
-    }
+    // Tapping an app opens the grant dialog: the KernelSU profile page that used
+    // to own this was removed with the rest of the dead profile editing.
+    var grantTarget by remember { mutableStateOf<GroupedApps?>(null) }
+    val onOpenProfile: (GroupedApps) -> Unit = { grantTarget = it }
     val actions = SuperUserActions(
         onRefresh = { viewModel.loadAppList(force = true) },
-        onOpenSulog = { navigator.push(Route.Sulog) },
         onSearchTextChange = onSearchTextChange,
         onSearchStatusChange = viewModel::updateSearchStatus,
         onClearSearch = { onSearchTextChange("") },
@@ -110,4 +111,26 @@ fun SuperUserPager(
             bottomInnerPadding = bottomInnerPadding,
         )
     }
+
+    AppGrantDialog(
+        group = grantTarget,
+        onDismiss = { grantTarget = null },
+        onApply = { shizuku, dhizuku ->
+            grantTarget?.let { target ->
+                // Reconciles against the backends the app declares, so an app
+                // that never asked for one of them cannot be granted it.
+                PrivilegeApi.setAppProfile(
+                    PrivilegeApi.Profile(
+                        name = target.primary.displayIdentifier,
+                        currentUid = target.uid,
+                        allowSu = true,
+                        allowShizuku = shizuku,
+                        allowDhizuku = dhizuku,
+                    )
+                )
+            }
+            grantTarget = null
+            viewModel.loadAppList(force = true)
+        },
+    )
 }

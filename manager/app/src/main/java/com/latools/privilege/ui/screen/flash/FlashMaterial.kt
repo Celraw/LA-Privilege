@@ -20,12 +20,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -52,18 +50,12 @@ fun FlashScreenMaterial(
     snackBarHost: SnackbarHostState,
 ) {
     val scrollState = rememberScrollState()
-    if (state.showJailbreakWarning) {
-        JailbreakFlashWarningDialog(
-            onConfirm = actions.onConfirmJailbreakWarning,
-            onDismiss = actions.onDismissJailbreakWarning,
-        )
-    }
 
     ExpressiveScaffold(
         snackbarHost = {
             SnackBarHost(
                 hostState = snackBarHost,
-                modifier = Modifier.let { if (state.showRebootAction) it else it.safeDrawingPadding() })
+                modifier = Modifier.safeDrawingPadding())
         },
         topBar = {
             TopAppBar(
@@ -88,19 +80,6 @@ fun FlashScreenMaterial(
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            if (state.showRebootAction) {
-                SmallExtendedFloatingActionButton(
-                    onClick = actions.onReboot,
-                    icon = { Icon(Icons.Filled.Refresh, null) },
-                    text = { Text(stringResource(state.rebootLabelRes)) },
-                    modifier = Modifier.padding(
-                        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                                WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
-                    )
-                )
-            }
         },
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
@@ -132,7 +111,7 @@ fun FlashScreenMaterial(
             )
             Spacer(
                 Modifier.height(
-                    16.dp + 54.dp + navBars.calculateBottomPadding() + captionBar.calculateBottomPadding()
+                    16.dp + navBars.calculateBottomPadding() + captionBar.calculateBottomPadding()
                 )
             )
         }

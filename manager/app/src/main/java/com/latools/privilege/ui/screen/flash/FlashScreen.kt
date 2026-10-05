@@ -11,16 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.dropUnlessResumed
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.latools.privilege.PrivilegeApi
-import com.latools.privilege.R
-import com.latools.privilege.data.repository.isSoftRebootPreferred
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
 import com.latools.privilege.ui.navigation3.LocalNavigator
-import com.latools.privilege.ui.util.reboot
 
 @Composable
 fun FlashScreen(flashIt: FlashIt) {
@@ -29,12 +23,7 @@ fun FlashScreen(flashIt: FlashIt) {
     val scope = rememberCoroutineScope()
     var text by rememberSaveable { mutableStateOf("") }
     val logContent = remember { StringBuilder() }
-    var showRebootAction by rememberSaveable { mutableStateOf(false) }
     var flashingStatus by rememberSaveable { mutableStateOf(FlashingStatus.FLASHING) }
-    val needJailbreakWarning = flashIt is FlashIt.FlashBoot && PrivilegeApi.isLateLoadMode
-    // Soft reboot keeps the jailbreak and still applies modules
-    val softReboot = flashIt is FlashIt.FlashModules && isSoftRebootPreferred()
-    var flashingEnabled by rememberSaveable { mutableStateOf(!needJailbreakWarning) }
     val uiMode = LocalUiMode.current
     val snackbarHost = remember { SnackbarHostState() }
 
@@ -53,30 +42,16 @@ fun FlashScreen(flashIt: FlashIt) {
         text = text,
         logContent = logContent,
         onTextUpdate = { text = it },
-        onShowRebootChange = { showRebootAction = it },
         onFlashingStatusChange = { flashingStatus = it },
-        enabled = flashingEnabled,
     )
 
     val state = FlashUiState(
         text = text,
-        showRebootAction = showRebootAction,
         flashingStatus = flashingStatus,
-        showJailbreakWarning = needJailbreakWarning && !flashingEnabled,
-        rebootLabelRes = if (softReboot) R.string.reboot_soft else R.string.reboot,
     )
     val actions = FlashScreenActions(
         onBack = dropUnlessResumed { navigator.pop() },
         onSaveLog = saveLog(logContent, scope) { showMessage(it) },
-        onReboot = {
-            scope.launch {
-                withContext(Dispatchers.IO) {
-                    reboot(if (softReboot) "soft_reboot" else "")
-                }
-            }
-        },
-        onConfirmJailbreakWarning = { flashingEnabled = true },
-        onDismissJailbreakWarning = dropUnlessResumed { navigator.pop() },
     )
 
     when (LocalUiMode.current) {

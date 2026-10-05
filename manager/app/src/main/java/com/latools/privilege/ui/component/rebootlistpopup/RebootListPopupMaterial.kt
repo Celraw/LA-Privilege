@@ -15,8 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
-import com.latools.privilege.ui.component.KsuIsValid
 
 @Composable
 fun RebootDropdownItems(onItemClick: (String) -> Unit) {
@@ -35,7 +35,7 @@ fun RebootDropdownItems(onItemClick: (String) -> Unit) {
 fun RebootListPopupMaterial() {
     var expanded by remember { mutableStateOf(false) }
 
-    KsuIsValid {
+    if (PrivilegeApi.isManager) {
         val onReboot = rememberRebootAction()
 
         IconButton(onClick = { expanded = true }) {
