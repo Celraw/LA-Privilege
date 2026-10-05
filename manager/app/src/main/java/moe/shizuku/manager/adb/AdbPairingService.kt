@@ -1,4 +1,4 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
 import android.annotation.TargetApi
 import android.app.*
@@ -9,10 +9,15 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.lifecycle.Observer
+import com.latools.privilege.adb.LocalAdbScanner
+import com.latools.privilege.adb.WirelessAdbStarter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.latools.privilege.R
+import moe.shizuku.manager.ShizukuSettings
+import rikka.core.ktx.unsafeLazy
 import java.net.ConnectException
 
 @TargetApi(Build.VERSION_CODES.R)
@@ -49,6 +54,8 @@ class AdbPairingService : Service() {
 
     private var adbMdns: AdbMdns? = null
 
+    private var searchJob: Job? = null
+
     private val observer = Observer<Int> { port ->
         Log.i(tag, "Pairing service port: $port")
         if (port <= 0) return@Observer
@@ -68,7 +75,7 @@ class AdbPairingService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
                 notificationChannel,
-                getString(R.string.adb_pairing_channel),
+                getString(R.string.notification_channel_adb_pairing),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 setSound(null, null)
@@ -120,12 +127,35 @@ class AdbPairingService : Service() {
         if (started) return
         started = true
         adbMdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).apply { start() }
+
+        // Shizuku finds the pairing service over mDNS only. Android 16+ gates NSD
+        // behind ACCESS_LOCAL_NETWORK, so also scan 127.0.0.1 for the port the
+        // system opens while "Pair device with pairing code" is showing; whichever
+        // finds it first wins.
+        searchJob = GlobalScope.launch(Dispatchers.IO) {
+            Log.i(tag, "searching for the pairing service (mDNS + loopback scan)")
+            val key = runCatching {
+                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+            }.onFailure {
+                Log.e(tag, "cannot create the adb key", it)
+            }.getOrNull() ?: return@launch
+
+            while (started) {
+                val port = runCatching { LocalAdbScanner.findPairingPort(key, 5_000L) }
+                    .onFailure { Log.w(tag, "scan failed", it) }
+                    .getOrNull()
+                    ?: continue
+                observer.onChanged(port)
+                break
+            }
+        }
     }
 
     private fun stopSearch() {
         if (!started) return
         started = false
         adbMdns?.stop()
+        searchJob?.cancel()
     }
 
     override fun onDestroy() {
@@ -143,7 +173,7 @@ class AdbPairingService : Service() {
             val host = "127.0.0.1"
 
             val key = try {
-                AdbKey(PreferenceAdbKeyStore(getSharedPreferences("latools_adb_key", Context.MODE_PRIVATE)), "latools_privilege")
+                AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
             } catch (e: Throwable) {
                 e.printStackTrace()
                 return@launch
@@ -170,22 +200,22 @@ class AdbPairingService : Service() {
         if (success) {
             Log.i(tag, "Pair succeed")
 
-            title = getString(R.string.adb_pairing_succeed_title)
-            text = getString(R.string.adb_pairing_succeed_text)
+            title = getString(R.string.notification_adb_pairing_succeed_title)
+            text = getString(R.string.notification_adb_pairing_succeed_text)
 
             stopSearch()
         } else {
-            title = getString(R.string.adb_pairing_failed_title)
+            title = getString(R.string.notification_adb_pairing_failed_title)
 
             text = when (exception) {
                 is ConnectException -> {
-                    getString(R.string.adb_pairing_cannot_connect_port)
+                    getString(R.string.cannot_connect_port)
                 }
                 is AdbInvalidPairingCodeException -> {
-                    getString(R.string.adb_pairing_code_wrong)
+                    getString(R.string.paring_code_is_wrong)
                 }
                 is AdbKeyException -> {
-                    getString(R.string.adb_pairing_key_store_error)
+                    getString(R.string.adb_error_key_store)
                 }
                 else -> {
                     exception?.let { Log.getStackTraceString(it) }
@@ -202,7 +232,8 @@ class AdbPairingService : Service() {
         getSystemService(NotificationManager::class.java).notify(
             notificationId,
             Notification.Builder(this, notificationChannel)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setColor(getColor(R.color.notification))
+                .setSmallIcon(R.drawable.ic_system_icon)
                 .setContentTitle(title)
                 .setContentText(text)
                 /*.apply {
@@ -213,9 +244,41 @@ class AdbPairingService : Service() {
                 .build()
         )
         stopSelf()
+
+        // Shizuku stops here and leaves starting the service to the user. Pairing
+        // on its own is of no use, so carry straight on and run the activation
+        // script over the connection that was just paired.
+        if (success) {
+            startServiceOverAdb()
+        }
     }
 
-    private val stopNotificationAction by lazy {
+    private fun startServiceOverAdb() {
+        GlobalScope.launch(Dispatchers.IO) {
+            val result = WirelessAdbStarter.activate(this@AdbPairingService)
+
+            val title = if (result.isSuccess) {
+                getString(R.string.notification_adb_pairing_succeed_title)
+            } else {
+                getString(R.string.notification_adb_pairing_failed_title)
+            }
+            val text = result.getOrElse { it.message ?: it.toString() }
+
+            runCatching {
+                getSystemService(NotificationManager::class.java).notify(
+                    notificationId,
+                    Notification.Builder(this@AdbPairingService, notificationChannel)
+                        .setColor(getColor(R.color.notification))
+                        .setSmallIcon(R.drawable.ic_system_icon)
+                        .setContentTitle(title)
+                        .setContentText(text)
+                        .build()
+                )
+            }
+        }
+    }
+
+    private val stopNotificationAction by unsafeLazy {
         val pendingIntent = PendingIntent.getService(
             this,
             stopRequestId,
@@ -228,13 +291,13 @@ class AdbPairingService : Service() {
 
         Notification.Action.Builder(
             null,
-            getString(R.string.adb_pairing_stop_searching),
+            getString(R.string.notification_adb_pairing_stop_searching),
             pendingIntent
         )
             .build()
     }
 
-    private val retryNotificationAction by lazy {
+    private val retryNotificationAction by unsafeLazy {
         val pendingIntent = PendingIntent.getService(
             this,
             retryRequestId,
@@ -247,15 +310,15 @@ class AdbPairingService : Service() {
 
         Notification.Action.Builder(
             null,
-            getString(R.string.adb_pairing_retry),
+            getString(R.string.notification_adb_pairing_retry),
             pendingIntent
         )
             .build()
     }
 
-    private val replyNotificationAction by lazy {
+    private val replyNotificationAction by unsafeLazy {
         val remoteInput = RemoteInput.Builder(remoteInputResultKey).run {
-            setLabel(getString(R.string.adb_pairing_code_hint))
+            setLabel(getString(R.string.dialog_adb_pairing_paring_code))
             build()
         }
 
@@ -271,7 +334,7 @@ class AdbPairingService : Service() {
 
         Notification.Action.Builder(
             null,
-            getString(R.string.adb_pairing_input_code),
+            getString(R.string.notification_adb_pairing_input_paring_code),
             pendingIntent
         )
             .addRemoteInput(remoteInput)
@@ -295,26 +358,29 @@ class AdbPairingService : Service() {
         return action
     }
 
-    private val searchingNotification by lazy {
+    private val searchingNotification by unsafeLazy {
         Notification.Builder(this, notificationChannel)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(getString(R.string.adb_pairing_searching))
+            .setColor(getColor(R.color.notification))
+            .setSmallIcon(R.drawable.ic_system_icon)
+            .setContentTitle(getString(R.string.notification_adb_pairing_searching_for_service_title))
             .addAction(stopNotificationAction)
             .build()
     }
 
     private fun createInputNotification(port: Int): Notification {
         return Notification.Builder(this, notificationChannel)
-            .setContentTitle(getString(R.string.adb_pairing_service_found))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setColor(getColor(R.color.notification))
+            .setContentTitle(getString(R.string.notification_adb_pairing_service_found_title))
+            .setSmallIcon(R.drawable.ic_system_icon)
             .addAction(replyNotificationAction(port))
             .build()
     }
 
-    private val workingNotification by lazy {
+    private val workingNotification by unsafeLazy {
         Notification.Builder(this, notificationChannel)
-            .setContentTitle(getString(R.string.adb_pairing_working))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setColor(getColor(R.color.notification))
+            .setContentTitle(getString(R.string.notification_adb_pairing_working_title))
+            .setSmallIcon(R.drawable.ic_system_icon)
             .build()
     }
 

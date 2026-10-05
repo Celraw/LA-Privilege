@@ -1,13 +1,13 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
-import com.latools.privilege.adb.AdbProtocol.A_AUTH
-import com.latools.privilege.adb.AdbProtocol.A_CLSE
-import com.latools.privilege.adb.AdbProtocol.A_CNXN
-import com.latools.privilege.adb.AdbProtocol.A_OKAY
-import com.latools.privilege.adb.AdbProtocol.A_OPEN
-import com.latools.privilege.adb.AdbProtocol.A_STLS
-import com.latools.privilege.adb.AdbProtocol.A_SYNC
-import com.latools.privilege.adb.AdbProtocol.A_WRTE
+import moe.shizuku.manager.adb.AdbProtocol.A_AUTH
+import moe.shizuku.manager.adb.AdbProtocol.A_CLSE
+import moe.shizuku.manager.adb.AdbProtocol.A_CNXN
+import moe.shizuku.manager.adb.AdbProtocol.A_OKAY
+import moe.shizuku.manager.adb.AdbProtocol.A_OPEN
+import moe.shizuku.manager.adb.AdbProtocol.A_STLS
+import moe.shizuku.manager.adb.AdbProtocol.A_SYNC
+import moe.shizuku.manager.adb.AdbProtocol.A_WRTE
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 

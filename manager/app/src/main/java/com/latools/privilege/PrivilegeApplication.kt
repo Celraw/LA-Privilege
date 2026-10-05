@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.latools.privilege.data.repository.SettingsRepositoryImpl
 import com.latools.privilege.privilege.PrivilegeManager
+import moe.shizuku.manager.ShizukuSettings
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import org.lsposed.hiddenapibypass.HiddenApiBypass
@@ -31,6 +32,24 @@ class PrivilegeApplication : Application(), ViewModelStoreOwner {
 
     companion object {
         private const val TAG = "PrivilegeApplication"
+
+        init {
+            // Shizuku's own application does exactly this, and the wireless
+            // pairing needs it: Conscrypt.exportKeyingMaterial (the key material
+            // the pairing handshake derives from the TLS session) is a hidden
+            // CORE-PLATFORM-API, so without a blanket exemption it resolves to
+            // NoSuchMethodError even though the method is present.
+            if (Build.VERSION.SDK_INT >= 28) {
+                HiddenApiBypass.setHiddenApiExemptions("")
+            }
+
+            // Shizuku preloads the pairing library for the same reason it does:
+            // its JNI_OnLoad registers the native pairing bindings.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching { System.loadLibrary("adb") }
+                    .onFailure { Log.w(TAG, "cannot preload libadb.so", it) }
+            }
+        }
 
         fun setEnableOnBackInvokedCallback(appInfo: ApplicationInfo, enable: Boolean) {
             runCatching {
@@ -67,6 +86,10 @@ class PrivilegeApplication : Application(), ViewModelStoreOwner {
 
         PrivilegeManager.init(this)
         registerPrivilegeListeners()
+
+        // Shizuku's settings store holds the wireless-debugging adb key, so the
+        // ported pairing service and the activation path must share it.
+        ShizukuSettings.initialize(this)
 
         val webroot = File(dataDir, "webroot")
         if (!webroot.exists()) {

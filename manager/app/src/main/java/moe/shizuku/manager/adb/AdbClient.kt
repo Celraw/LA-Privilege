@@ -1,21 +1,21 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
-import android.os.Build
 import android.util.Log
-import com.latools.privilege.adb.AdbProtocol.ADB_AUTH_RSAPUBLICKEY
-import com.latools.privilege.adb.AdbProtocol.ADB_AUTH_SIGNATURE
-import com.latools.privilege.adb.AdbProtocol.ADB_AUTH_TOKEN
-import com.latools.privilege.adb.AdbProtocol.A_AUTH
-import com.latools.privilege.adb.AdbProtocol.A_CLSE
-import com.latools.privilege.adb.AdbProtocol.A_CNXN
-import com.latools.privilege.adb.AdbProtocol.A_MAXDATA
-import com.latools.privilege.adb.AdbProtocol.A_OKAY
-import com.latools.privilege.adb.AdbProtocol.A_OPEN
-import com.latools.privilege.adb.AdbProtocol.A_STLS
-import com.latools.privilege.adb.AdbProtocol.A_STLS_VERSION
-import com.latools.privilege.adb.AdbProtocol.A_VERSION
-import com.latools.privilege.adb.AdbProtocol.A_WRTE
-import com.latools.privilege.adb.logd
+import moe.shizuku.manager.adb.AdbProtocol.ADB_AUTH_RSAPUBLICKEY
+import moe.shizuku.manager.adb.AdbProtocol.ADB_AUTH_SIGNATURE
+import moe.shizuku.manager.adb.AdbProtocol.ADB_AUTH_TOKEN
+import moe.shizuku.manager.adb.AdbProtocol.A_AUTH
+import moe.shizuku.manager.adb.AdbProtocol.A_CLSE
+import moe.shizuku.manager.adb.AdbProtocol.A_CNXN
+import moe.shizuku.manager.adb.AdbProtocol.A_MAXDATA
+import moe.shizuku.manager.adb.AdbProtocol.A_OKAY
+import moe.shizuku.manager.adb.AdbProtocol.A_OPEN
+import moe.shizuku.manager.adb.AdbProtocol.A_STLS
+import moe.shizuku.manager.adb.AdbProtocol.A_STLS_VERSION
+import moe.shizuku.manager.adb.AdbProtocol.A_VERSION
+import moe.shizuku.manager.adb.AdbProtocol.A_WRTE
+import moe.shizuku.manager.ktx.logd
+import rikka.core.util.BuildUtils
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -51,7 +51,7 @@ class AdbClient(private val host: String, private val port: Int, private val key
 
         var message = read()
         if (message.command == A_STLS) {
-            if (!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)) {
+            if (!BuildUtils.atLeast29) {
                 error("Connect to adb with TLS is not supported before Android 9")
             }
             write(A_STLS, A_STLS_VERSION, 0)

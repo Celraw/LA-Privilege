@@ -1,4 +1,4 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
 object AdbProtocol {
 

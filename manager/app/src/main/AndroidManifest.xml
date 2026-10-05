@@ -13,9 +13,31 @@
          supported mechanism for surfacing UI from the background. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- Android 17 gates loopback sockets behind this (normal permission, granted
+         at install). Everything here talks to the on-device adb over 127.0.0.1. -->
+    <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE" />
+
     <!-- Android 16+ gates mDNS behind local network access; wireless-debugging-->
     <!-- discovery cannot work without it. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!-- Shizuku writes these three globals while pairing/starting over wireless
+         debugging, but only when it holds WRITE_SECURE_SETTINGS. The privileged
+         server grants it to the manager package in attachApplication, so it
+         works out of the box on a debug install. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Shizuku's client contract: the privileged server only pushes its binder
+         to packages that request this permission
+         (rikka.shizuku.server.BinderSender). This app declares the client
+         permission exactly like any Shizuku client app does.
+         The manager permission itself cannot be declared here: on Android a
+         permission can only be owned by one package, and an installed
+         Shizuku-compatible manager already owns
+         moe.shizuku.manager.permission.MANAGER. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <!-- The hub lists installed apps so the user can authorise them. -->
     <uses-permission
@@ -95,9 +117,10 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Privilege.Overlay" />
 
-        <!-- Shizuku hands us its binder through this content provider. -->
+        <!-- Shizuku hands us its binder through this content provider, and the
+             manager side answers the user-service handshake on it too. -->
         <provider
-            android:name="rikka.shizuku.ShizukuProvider"
+            android:name=".privilege.ShizukuManagerProvider"
             android:authorities="${applicationId}.shizuku"
             android:enabled="true"
             android:exported="true"
@@ -150,9 +173,20 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Runs the wireless-debugging pairing handshake in the foreground. -->
+        <!-- Draws nothing; owns the ACCESS_LOCAL_NETWORK runtime request so the
+             user is asked once instead of on every local-network access. -->
+        <activity
+            android:name=".adb.LocalNetworkPermissionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.Privilege.Overlay" />
+
+        <!-- Shizuku's pairing service, ported as-is: it looks for the pairing
+             port (mDNS plus a loopback scan) and asks for the code in a
+             notification, then starts the service over the same connection. -->
         <service
-            android:name=".adb.AdbPairingService"
+            android:name="moe.shizuku.manager.adb.AdbPairingService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="shortService" />

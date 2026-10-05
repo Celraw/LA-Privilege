@@ -164,6 +164,7 @@
     <!-- Activating the shell layer over wireless debugging, with no computer. -->
     <string name="activation_wireless_pair">Pair over wireless debugging</string>
     <string name="activation_wireless_activate">Activate over wireless debugging</string>
+    <string name="activation_wireless_pair_required">Please go through the pairing step first.</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_profile_template">App Profile template</string>
     <string name="settings_profile_template_summary">Manage local and online template of App Profile.</string>

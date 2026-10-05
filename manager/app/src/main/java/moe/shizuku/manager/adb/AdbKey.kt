@@ -1,4 +1,4 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
@@ -13,6 +13,7 @@ import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.cert.X509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import rikka.core.ktx.unsafeLazy
 import java.io.ByteArrayInputStream
 import java.math.BigInteger
 import java.net.Socket
@@ -97,7 +98,7 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         Log.d(TAG, privateKey.toString())
     }
 
-    val adbPublicKey: ByteArray by lazy {
+    val adbPublicKey: ByteArray by unsafeLazy {
         publicKey.adbEncoded(name)
     }
 
@@ -249,8 +250,13 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
             }
 
     @delegate:RequiresApi(Build.VERSION_CODES.R)
-    val sslContext: SSLContext by lazy {
-        val sslContext = SSLContext.getInstance("TLSv1.3")
+    val sslContext: SSLContext by unsafeLazy {
+        // Shizuku uses the platform provider here. On Android 17 the platform's
+        // Conscrypt is closed to apps, and the pairing handshake has to export
+        // keying material from the session (see AdbPairingClient), so the sockets
+        // are created by the standalone Conscrypt library: that keeps the export
+        // on public API.
+        val sslContext = SSLContext.getInstance("TLSv1.3", org.conscrypt.Conscrypt.newProvider())
         sslContext.init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
         sslContext
     }

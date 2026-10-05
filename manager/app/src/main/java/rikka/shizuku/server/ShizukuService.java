@@ -238,6 +238,19 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             reply.putBoolean(BIND_APPLICATION_PERMISSION_GRANTED, Objects.requireNonNull(clientRecord).allowed);
             reply.putBoolean(BIND_APPLICATION_SHOULD_SHOW_REQUEST_PERMISSION_RATIONALE, false);
         } else {
+            // This build is its own manager *and* its own client: the manager
+            // package runs the Shizuku client API (checkSelfPermission,
+            // addUserService) on top of its own server. Upstream's manager never
+            // does that, so it never receives this flag, and its client record is
+            // left not-allowed. The server already treats the manager app id as
+            // fully privileged (checkCallerPermission short-circuits on it), so
+            // report that same grant here and keep the two halves consistent.
+            if (clientRecord != null) {
+                clientRecord.allowed = true;
+            }
+            reply.putBoolean(BIND_APPLICATION_PERMISSION_GRANTED, true);
+            reply.putBoolean(BIND_APPLICATION_SHOULD_SHOW_REQUEST_PERMISSION_RATIONALE, false);
+
             try {
                 PermissionManagerApis.grantRuntimePermission(MANAGER_APPLICATION_ID,
                         WRITE_SECURE_SETTINGS, UserHandleCompat.getUserId(callingUid));

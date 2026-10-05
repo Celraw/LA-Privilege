@@ -1,80 +1,224 @@
 package com.latools.privilege.adb
 
+import android.Manifest
+import android.app.AppOpsManager
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Process
+import android.provider.Settings
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
-
+import com.latools.privilege.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.adb.AdbClient
+import moe.shizuku.manager.adb.AdbInvalidPairingCodeException
+import moe.shizuku.manager.adb.AdbKey
+import moe.shizuku.manager.adb.AdbKeyException
+import moe.shizuku.manager.adb.AdbMdns
+import moe.shizuku.manager.adb.AdbPairingService
+import moe.shizuku.manager.adb.PreferenceAdbKeyStore
+import moe.shizuku.manager.starter.Starter
+import rikka.shizuku.Shizuku
+import java.net.ConnectException
+import javax.net.ssl.SSLProtocolException
 
 /**
- * Activates the shell server over wireless debugging, with no computer in the
- * loop.
+ * Wireless-debugging pairing and activation, driven from the activation page.
  *
- * Pairing itself is done by [AdbPairingService]: the user opens the system's
- * wireless-debugging screen, reads the six-digit code and types it into the
- * notification. Once the adb key is stored we look the connect port up over
- * mDNS and send the very same command ADB would have run, which starts the
- * vendored shell server as the ADB user.
+ * The pieces are Shizuku's, moved out of its UI:
+ *
+ * - pairing is [AdbPairingService] (Shizuku's own service, notification and
+ *   handshake); the port it pairs against is found by [LocalAdbScanner] instead
+ *   of mDNS;
+ * - activation is Shizuku's `AdbDialogFragment.onDialogShow`
+ *   ([forceWirelessDebugging], [awaitConnectPort]) followed by
+ *   `StarterActivity.ViewModel.startAdb` ([startAdb]) and its wait for the
+ *   binder ([awaitService]).
+ *
+ * The loopback scan is the only piece Shizuku does not have: it relies on mDNS,
+ * which Android 16+ gates behind ACCESS_LOCAL_NETWORK. Both ports are on
+ * 127.0.0.1, so they can be found by scanning, with no runtime permission.
  */
+@RequiresApi(Build.VERSION_CODES.R)
 object WirelessAdbStarter {
 
-    /** Where the pairing handshake stores its adb key. */
-    private const val KEY_PREFS = "latools_adb_key"
+    private const val TAG = "WirelessAdbStarter"
 
-    /** Key name used by both pairing and connecting - they must agree. */
-    private const val KEY_NAME = "latools_privilege"
+    private const val HOST = LocalAdbScanner.HOST
 
-    private const val HOST = "127.0.0.1"
-    private const val CONNECT_TIMEOUT_MS = 20_000L
+    /** Shizuku's AdbDialogFragment never times out; a button press should. */
+    private const val DISCOVERY_TIMEOUT_MS = 15_000L
 
-    /** True once a pairing handshake has stored an adb key. */
-    fun isPaired(context: Context): Boolean =
-        context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE).all.isNotEmpty()
+    /** StarterActivity's "Waiting for service..." step. */
+    private const val SERVICE_TIMEOUT_MS = 20_000L
 
-    /** Start the foreground pairing service; the user answers in its notification. */
-    fun startPairing(context: Context) {
-        runCatching { context.startForegroundService(AdbPairingService.startIntent(context)) }
-    }
-
-    fun forgetPairing(context: Context) {
-        context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-    }
+    /** True once a pairing handshake has stored the adb key. */
+    fun isPaired(context: Context): Boolean = runCatching {
+        ShizukuSettings.initialize(context)
+        PreferenceAdbKeyStore(ShizukuSettings.getPreferences()).get() != null
+    }.getOrDefault(false)
 
     /**
-     * Discover the wireless-debugging connect port and run the server start
-     * command over it. Fails with a readable message when we are not paired or
-     * the port never shows up.
+     * Shizuku's `AdbPairingTutorialActivity.startPairingService()`, including its
+     * fallback for a system that refuses to start a foreground service. The
+     * service looks for the pairing port and asks for the code in a notification;
+     * once the handshake succeeds it starts the service over the same connection,
+     * so the user never has to press a second button.
      */
-    @RequiresApi(Build.VERSION_CODES.R)
-    suspend fun activate(context: Context): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (!isPaired(context)) error("尚未与无线调试配对，请先完成配对")
+    fun startPairing(context: Context) {
+        ShizukuSettings.initialize(context)
 
-            val port = awaitConnectPort(context)
-                ?: error("没有发现无线调试的连接端口，请确认已开启无线调试")
+        // mDNS is how the pairing port is advertised; Android 16+ only allows
+        // that with ACCESS_LOCAL_NETWORK, so ask for it before searching.
+        LocalNetworkPermissionActivity.ensure(context)
 
-            val key = AdbKey(PreferenceAdbKeyStore(prefs(context)), KEY_NAME)
-            AdbClient(HOST, port, key).use { client ->
-                client.connect()
-                val output = StringBuilder()
-                client.shellCommand(Starter.internalCommand) { bytes ->
-                    output.append(String(bytes, Charsets.UTF_8))
+        val intent = AdbPairingService.startIntent(context)
+        try {
+            context.startForegroundService(intent)
+        } catch (e: Throwable) {
+            Log.e(TAG, "startForegroundService", e)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && e is ForegroundServiceStartNotAllowedException
+            ) {
+                val mode = context.getSystemService(AppOpsManager::class.java)
+                    .noteOpNoThrow(
+                        "android:start_foreground",
+                        Process.myUid(),
+                        context.packageName,
+                        null,
+                        null
+                    )
+                if (mode == AppOpsManager.MODE_ERRORED) {
+                    Log.w(TAG, "OP_START_FOREGROUND is denied")
                 }
-                output.toString()
+                context.startService(intent)
             }
         }
     }
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(KEY_PREFS, Context.MODE_PRIVATE)
+    /**
+     * Discover the connect port and run the start command over it, exactly as
+     * Shizuku's StarterActivity does. Used when the adb key is already paired.
+     */
+    suspend fun activate(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            if (!isPaired(context)) {
+                error(context.getString(R.string.adb_pair_required))
+            }
 
-    /** Wait for the `_adb-tls-connect` service to advertise its port. */
-    @RequiresApi(Build.VERSION_CODES.R)
-    private suspend fun awaitConnectPort(context: Context): Int? = withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
+            // AdbDialogFragment.onDialogShow()
+            forceWirelessDebugging(context)
+
+            // The connect port is advertised over mDNS as well.
+            LocalNetworkPermissionActivity.ensure(context)
+
+            val port = awaitConnectPort(context)
+                ?: LocalAdbScanner.findConnectPort(DISCOVERY_TIMEOUT_MS)
+                ?: error(context.getString(R.string.cannot_connect_port))
+
+            Log.i(TAG, "starting the service over $HOST:$port")
+
+            // StarterActivity.ViewModel.startAdb()
+            val output = startAdb(port)
+
+            // StarterActivity reports success only when the binder is here.
+            awaitService()
+
+            Result.success(
+                output.ifBlank { context.getString(R.string.notification_adb_pairing_succeed_text) }
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "activate failed", t)
+
+            // Shizuku maps this to "go through the pairing step first" and leaves
+            // the user to find the pair button. Do it here instead: start the
+            // pairing search, which asks for the code and runs the activation
+            // script by itself as soon as the handshake succeeds.
+            startPairing(context)
+
+            Result.failure(readable(context, t))
+        }
+    }
+
+    /**
+     * `AdbDialogFragment.onDialogShow()`: with WRITE_SECURE_SETTINGS held,
+     * Shizuku force-enables wireless debugging and stops adb from dropping the
+     * connection (`adb_allowed_connection_time = 0`), so a paired key keeps
+     * working without touching developer options again.
+     */
+    private fun forceWirelessDebugging(context: Context) {
+        if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.d(TAG, "WRITE_SECURE_SETTINGS not granted, leaving the globals alone")
+            return
+        }
+
+        val cr = context.contentResolver
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
+        Settings.Global.putLong(cr, "adb_allowed_connection_time", 0L)
+        Log.i(TAG, "wireless debugging forced on, adb_allowed_connection_time = 0")
+    }
+
+    /** `StarterActivity.ViewModel.startAdb()` - the sequence Shizuku runs, verbatim. */
+    private fun startAdb(port: Int): String {
+        val key = try {
+            AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+        } catch (e: Throwable) {
+            throw AdbKeyException(e)
+        }
+
+        val output = StringBuilder()
+        AdbClient(LocalAdbScanner.HOST, port, key).apply {
+            try {
+                connect()
+                shellCommand(Starter.internalCommand) { bytes ->
+                    output.append(String(bytes, Charsets.UTF_8))
+                }
+            } finally {
+                close()
+            }
+        }
+        return output.toString()
+    }
+
+    /**
+     * `StarterActivity` waits for Shizuku's binder after
+     * `info: shizuku_starter exit with 0` and only then calls the start a
+     * success.
+     */
+    private suspend fun awaitService() {
+        if (Shizuku.pingBinder()) return
+
+        val received = withTimeoutOrNull(SERVICE_TIMEOUT_MS) {
+            val deferred = CompletableDeferred<Unit>()
+            val listener = Shizuku.OnBinderReceivedListener {
+                if (!deferred.isCompleted) deferred.complete(Unit)
+            }
+            Shizuku.addBinderReceivedListener(listener)
+            try {
+                deferred.await()
+            } finally {
+                Shizuku.removeBinderReceivedListener(listener)
+            }
+        }
+
+        if (received == null && !Shizuku.pingBinder()) {
+            error("service started but its binder never reached the app")
+        }
+    }
+
+    /** `AdbDialogFragment`: wait for the `_adb-tls-connect` service over mDNS. */
+    private suspend fun awaitConnectPort(context: Context): Int? = withTimeoutOrNull(5_000L) {
         val deferred = CompletableDeferred<Int>()
         val mdns = AdbMdns(
             context,
@@ -87,5 +231,22 @@ object WirelessAdbStarter {
         } finally {
             runCatching { mdns.stop() }
         }
+    }
+
+    /** The failures Shizuku's UI knows about, with Shizuku's own strings. */
+    private fun readable(context: Context, t: Throwable): Throwable = when (t) {
+        is AdbKeyException -> IllegalStateException(
+            context.getString(R.string.adb_error_key_store), t
+        )
+        is ConnectException -> IllegalStateException(
+            context.getString(R.string.cannot_connect_port), t
+        )
+        is SSLProtocolException -> IllegalStateException(
+            context.getString(R.string.adb_pair_required), t
+        )
+        is AdbInvalidPairingCodeException -> IllegalStateException(
+            context.getString(R.string.paring_code_is_wrong), t
+        )
+        else -> t
     }
 }

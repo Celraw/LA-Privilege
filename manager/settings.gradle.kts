@@ -12,12 +12,13 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        // dl.google.com is not reachable from every network either; the Aliyun
+        // mirrors below serve the same coordinates.
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/public")
         google()
         mavenCentral()
         maven("https://jitpack.io")
-        // Maven Central is not reachable from every network; this mirror serves
-        // the same coordinates, including the ADB pairing native library.
-        maven("https://maven.aliyun.com/repository/public")
     }
 }
 

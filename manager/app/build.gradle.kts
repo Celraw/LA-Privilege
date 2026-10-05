@@ -88,6 +88,15 @@ android {
         dex {
             useLegacyPackaging = true
         }
+        // Shizuku ships useLegacyPackaging for jniLibs for the same reason:
+        // the privileged bootstrap is *executed* straight out of the native
+        // library dir (<nativeLibraryDir>/libshizuku.so --apk=...), and the
+        // server dlopens librish.so from there. With the modern default the
+        // libraries stay inside the APK and that directory is empty, so the
+        // whole adb/wireless path has nothing to run.
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -202,6 +211,18 @@ dependencies {
 
     // BouncyCastle builds the ADB key certificate (Shizuku uses the same).
     implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
+
+    // Helpers the ported Shizuku pairing/starter code uses (unsafeLazy, BuildUtils)
+    // and ShizukuSettings' AppCompatDelegate reference.
+    implementation("dev.rikka.rikkax.core:core-ktx:1.4.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+
+    // Standalone Conscrypt: the pairing handshake needs to export keying material
+    // from the TLS session, and the platform's
+    // com.android.org.conscrypt.Conscrypt.exportKeyingMaterial is not reachable
+    // from an app on Android 17 (NoSuchMethodError). Shizuku ships the standalone
+    // library as well; its org.conscrypt.Conscrypt is public API.
+    implementation("org.conscrypt:conscrypt-android:2.5.2")
 
     // Prebuilt BoringSSL, used by the ADB pairing native library.
     implementation("io.github.vvb2060.ndk:boringssl:20250114")

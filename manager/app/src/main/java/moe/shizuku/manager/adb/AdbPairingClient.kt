@@ -1,9 +1,16 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.android.org.conscrypt.Conscrypt
+/*
+ * Shizuku calls com.android.org.conscrypt.Conscrypt here. That class is
+ * CORE-PLATFORM-API on Android 17, so an app gets NoSuchMethodError from it
+ * even though the method exists; the standalone Conscrypt library Shizuku also
+ * ships exposes the same helper as public API, and AdbKey builds its TLS
+ * sockets with that provider.
+ */
+import org.conscrypt.Conscrypt
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream

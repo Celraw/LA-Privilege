@@ -10,12 +10,12 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.latools.privilege.adb.Starter
 import com.latools.privilege.adb.WirelessAdbStarter
 import com.latools.privilege.privilege.DeviceOwnerManager
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilege.PrivilegeStatus
 import com.latools.privilege.privilege.ServerActivator
+import moe.shizuku.manager.starter.Starter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

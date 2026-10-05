@@ -1,4 +1,4 @@
-package com.latools.privilege.adb
+package moe.shizuku.manager.adb
 
 @Suppress("NOTHING_TO_INLINE")
 inline fun adbError(message: Any): Nothing = throw AdbException(message.toString())

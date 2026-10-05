@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colour used by the ported pairing notifications (Shizuku's own value). -->
+<resources>
+    <color name="notification">#3F51B5</color>
+</resources>

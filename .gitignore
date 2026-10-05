@@ -25,3 +25,6 @@ node_modules/
 
 # Native build scratch
 .cxx/
+
+# Scratch used while testing on a device (screenshots, pulled APKs, dumps)
+.work/
