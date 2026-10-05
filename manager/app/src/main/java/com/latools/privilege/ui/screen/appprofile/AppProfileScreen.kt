@@ -22,10 +22,8 @@ import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
 import com.latools.privilege.ui.navigation3.LocalNavigator
 import com.latools.privilege.ui.util.forceStopApp
-import com.latools.privilege.ui.util.getSepolicy
 import com.latools.privilege.ui.util.launchApp
 import com.latools.privilege.ui.util.restartApp
-import com.latools.privilege.ui.util.setSepolicy
 import com.latools.privilege.ui.viewmodel.SuperUserViewModel
 
 @Composable
@@ -60,10 +58,6 @@ fun AppProfileScreen(uid: Int) {
     val initialProfile = remember(uid, packageName, primaryAppInfo.special) {
         PrivilegeApi.getAppProfile(packageName, uid).let {
             if (primaryAppInfo.special) it.copy(allowSu = false) else it
-        }.also {
-            if (it.allowSu && !primaryAppInfo.special) {
-                it.rules = getSepolicy(packageName)
-            }
         }
     }
     var profile by rememberSaveable(uid, packageName) {
@@ -71,7 +65,6 @@ fun AppProfileScreen(uid: Int) {
     }
 
     val failToUpdateAppProfile = stringResource(R.string.failed_to_update_app_profile).format(primaryAppInfo.label)
-    val failToUpdateSepolicy = stringResource(R.string.failed_to_update_sepolicy).format(primaryAppInfo.label)
     val suNotAllowed = stringResource(R.string.su_not_allowed).format(primaryAppInfo.label)
 
     fun showMessage(message: String) {
@@ -108,14 +101,6 @@ fun AppProfileScreen(uid: Int) {
                 if (profileToSave.allowShizuku || profileToSave.allowDhizuku) {
                     if (uid < 2000 && uid != 1000) {
                         showMessage(suNotAllowed)
-                        return@launch
-                    }
-                    if (!profileToSave.rootUseDefault
-                        && profileToSave.rules.isNotEmpty()
-                        && !primaryAppInfo.special
-                        && !setSepolicy(profileToSave.name, profileToSave.rules)
-                    ) {
-                        showMessage(failToUpdateSepolicy)
                         return@launch
                     }
                 }

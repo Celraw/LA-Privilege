@@ -79,26 +79,10 @@
     <string name="home_support_content">KernelSU 承諾永久免費且開源，歡迎捐款支持</string>
     <string name="home_gki_warning">由 v3.0.0 起 GKI 模式僅限測試環境使用，不建議日常長期使用且不再提供鏡像檔</string>
     <string name="about_source_code"><![CDATA[在 %1$s 中檢視原始碼<br/>加入我們的 %2$s 頻道]]></string>
-    <string name="profile_default">預設</string>
-    <string name="profile_custom">自訂</string>
-    <string name="profile_name">設定檔名稱</string>
-    <string name="profile_namespace">掛載命名空間</string>
-    <string name="profile_namespace_inherited">繼承</string>
-    <string name="profile_namespace_global">全域</string>
-    <string name="profile_namespace_individual">獨立</string>
-    <string name="profile_groups">Groups</string>
-    <string name="profile_capabilities">Capabilities</string>
-    <string name="profile_selinux_context">SELinux</string>
-    <string name="profile_umount_modules">卸載模組（Umount）</string>
     <string name="failed_to_update_app_profile">無法為 %s 更新 App Profile</string>
     <string name="require_manager_version">需要更新管理器</string>
     <string name="require_kernel_version">需要更新核心，按一下安裝</string>
     <string name="require_kernel_version_gki">需要更新核心</string>
-    <string name="settings_umount_modules_default">預設卸載模組</string>
-    <string name="settings_umount_modules_default_summary">控制 App Profile「卸載模組」的預設值，對未設定的 App 移除模組修改</string>
-    <string name="profile_umount_modules_summary">啟用後 KernelSU 將為此 App 還原所有被模組修改過的檔案</string>
-    <string name="profile_selinux_domain">Domain</string>
-    <string name="profile_selinux_rules">Rules</string>
     <string name="recently_installed">近期安裝</string>
     <string name="module_update">更新</string>
     <string name="module_downloading">正在下載模組：%s</string>
@@ -108,7 +92,6 @@
     <string name="launch_app">啟動</string>
     <string name="force_stop_app">強制停止</string>
     <string name="restart_app">重新啟動</string>
-    <string name="failed_to_update_sepolicy">無法為 %s 更新 SELinux 規則</string>
     <string name="su_not_allowed">無法授權 %s</string>
 
     <!-- 授權請求彈窗：其他應用程式請求借用本中樞權限時顯示 -->
@@ -151,9 +134,6 @@
     <string name="adb_pairing_service_found">已找到配對服務</string>
     <string name="adb_pairing_working">正在配對…</string>
     <string name="module_changelog">變更紀錄</string>
-    <string name="app_profile_import_export">匯入/匯出</string>
-    <string name="app_profile_import_from_clipboard">從剪貼簿匯入</string>
-    <string name="app_profile_export_to_clipboard">匯出至剪貼簿</string>
     <string name="app_profile_affects_following_apps">受影響 App 如下</string>
     <string name="settings_check_update">檢查更新</string>
     <string name="settings_check_update_summary">開啟本程式時自動檢查更新</string>
@@ -208,8 +188,6 @@
     <string name="log_saved">日誌已儲存</string>
     <string name="settings_sucompat">傳統 SU 指令支援</string>
     <string name="settings_sucompat_summary">允許新的處理程序透過 /system/bin/su 獲取 Root 權限</string>
-    <string name="settings_kernel_umount">核心層級 Umount</string>
-    <string name="settings_kernel_umount_summary">從核心層級（kernel-level）對選定的 App 移除模組修改</string>
     <string name="settings_selinux_hide">隱藏 SELinux 修改</string>
     <string name="settings_selinux_hide_summary">防止 App 偵測 SELinux 修改</string>
     <string name="settings_selinux_hide_reboot_required">重新啟動後生效</string>

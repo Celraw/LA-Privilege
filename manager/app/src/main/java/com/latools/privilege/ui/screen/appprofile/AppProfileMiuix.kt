@@ -53,8 +53,6 @@ import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.ui.component.AppIconImage
 import com.latools.privilege.ui.component.ListPopupDefaults
 import com.latools.privilege.ui.component.miuix.DropdownItem
-import com.latools.privilege.ui.component.profile.AppProfileConfig
-import com.latools.privilege.ui.component.profile.RootProfileConfig
 import com.latools.privilege.ui.component.statustag.StatusTag
 import com.latools.privilege.ui.theme.LocalEnableBlur
 import com.latools.privilege.ui.util.BlurredBar
@@ -184,7 +182,6 @@ private fun AppProfileInner(
     declaredBackends: Set<PrivilegeBackend> = emptySet(),
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
 ) {
-    val isRootGranted = !isSpecialApp && profile.allowSu
     val userId = appUid / 100000
     val appId = appUid % 100000
 
@@ -341,75 +338,6 @@ private fun AppProfileInner(
             }
         }
 
-        val initialRootMode = if (profile.rootUseDefault) Mode.Default else Mode.Custom
-        var rootMode by rememberSaveable {
-            mutableStateOf(initialRootMode)
-        }
-        val nonRootMode = if (profile.nonRootUseDefault) Mode.Default else Mode.Custom
-        val dropdownMode = if (isRootGranted) rootMode else nonRootMode
-        ProfileBox(dropdownMode) { mode ->
-            if (isRootGranted) {
-                onProfileChange(
-                    profile.copy(rootUseDefault = mode == Mode.Default)
-                )
-                rootMode = mode
-            } else {
-                onProfileChange(profile.copy(nonRootUseDefault = (mode == Mode.Default)))
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        AnimatedVisibility(
-            visible = isRootGranted,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = if (rootMode != Mode.Default) 12.dp else 0.dp),
-            ) {
-                AnimatedVisibility(
-                    visible = rootMode == Mode.Custom,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    RootProfileConfig(
-                        fixedName = true,
-                        enabled = rootMode == Mode.Custom,
-                        profile = profile,
-                        onProfileChange = onProfileChange
-                    )
-                }
-            }
-        }
-        AnimatedVisibility(
-            visible = !isRootGranted,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = if (nonRootMode != Mode.Default) 12.dp else 0.dp),
-            ) {
-                AnimatedVisibility(
-                    visible = nonRootMode == Mode.Custom,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    AppProfileConfig(
-                        fixedName = true,
-                        profile = profile,
-                        enabled = true,
-                        onProfileChange = onProfileChange
-                    )
-                }
-            }
-        }
-
         if (isUidGroup) {
             SmallTitle(
                 text = stringResource(R.string.app_profile_affects_following_apps),
@@ -460,7 +388,7 @@ private fun TopBar(
     BlurredBar(backdrop) {
         TopAppBar(
             color = barColor,
-            title = stringResource(R.string.profile),
+            title = stringResource(R.string.superuser),
             navigationIcon = {
                 IconButton(
                     onClick = onBack
@@ -527,46 +455,3 @@ private fun TopBar(
     }
 }
 
-@Composable
-private fun ProfileBox(
-    mode: Mode,
-    onModeChange: (Mode) -> Unit,
-) {
-    val defaultText = stringResource(R.string.profile_default)
-    val customText = stringResource(R.string.profile_custom)
-    val list = remember(defaultText, customText) {
-        buildList {
-            add(defaultText)
-            add(customText)
-        }
-    }
-
-    val modesAndTitles = remember(defaultText, customText) {
-        buildList {
-            add(Mode.Default to defaultText)
-            add(Mode.Custom to customText)
-        }
-    }
-    val selectedIndex = modesAndTitles.indexOfFirst { it.first == mode }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-    ) {
-        OverlayDropdownPreference(
-            title = stringResource(R.string.profile),
-            items = list,
-            startAction = {
-                Icon(
-                    Icons.Rounded.AccountCircle,
-                    modifier = Modifier.padding(end = 6.dp),
-                    contentDescription = null,
-                    tint = colorScheme.onBackground
-                )
-            },
-            selectedIndex = if (selectedIndex == -1) 0 else selectedIndex,
-        ) {
-            onModeChange(modesAndTitles[it].first)
-        }
-    }
-}

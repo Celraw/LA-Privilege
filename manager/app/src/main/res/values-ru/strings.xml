@@ -47,31 +47,13 @@
     <string name="home_support_title">Поддержите нас</string>
     <string name="home_support_content">KernelSU был и всегда будет бесплатным и открытым проектом. Однако Вы всегда можете поддержать нас, отправив небольшое пожертвование.</string>
     <string name="about_source_code"><![CDATA[Посмотреть исходный код на %1$s<br/>Присоединяйтесь к нашему %2$s каналу]]></string>
-    <string name="profile" translatable="false">App Profile</string>
     <!--Don't translate this string!-->
-    <string name="profile_default">По умолчанию</string>
-    <string name="profile_custom">Пользовательский</string>
-    <string name="profile_name">Название профиля</string>
-    <string name="profile_namespace">Монтировать пространство имен</string>
-    <string name="profile_namespace_inherited">Унаследованный</string>
-    <string name="profile_namespace_global">Глобальный</string>
-    <string name="profile_namespace_individual">Индивидуальный</string>
-    <string name="profile_groups">Группы</string>
-    <string name="profile_capabilities">Возможности</string>
-    <string name="profile_selinux_context">Контекст SELinux</string>
-    <string name="profile_umount_modules">Размонтировать модули</string>
     <string name="failed_to_update_app_profile">Не удалось обновить App Profile для %s</string>
-    <string name="settings_umount_modules_default">Размонтировать модули по умолчанию</string>
-    <string name="settings_umount_modules_default_summary">Глобальное значение по умолчанию для \"Размонтировать модули\" в App Profile. При включении будут удалены все модификации модулей в системе для приложений, у которых не задан Profile.</string>
-    <string name="profile_umount_modules_summary">Включение этой опции позволит KernelSU восстанавливать любые изменённые модулями файлы для данного приложения.</string>
-    <string name="profile_selinux_domain">Домен</string>
-    <string name="profile_selinux_rules">Правила</string>
     <string name="module_update">Обновить</string>
     <string name="module_downloading">Скачивание модуля: %s</string>
     <string name="module_start_downloading">Начало скачивания: %s</string>
     <string name="new_version_available">Новая версия: %s доступна, нажмите чтобы скачать!</string>
     <string name="force_stop_app">Остановить принудительно</string>
-    <string name="failed_to_update_sepolicy">Не удалось обновить правила SELinux для %s</string>
     <string name="launch_app">Запустить</string>
     <string name="restart_app">Перезапустить</string>
     <string name="home_lkm_update_available">Доступна новая версия встроенного LKM. Нажмите, чтобы обновить.</string>
@@ -80,9 +62,6 @@
     <string name="require_kernel_version">Требуется обновить ядро. Нажмите, чтобы установить.</string>
     <string name="require_kernel_version_gki">Требуется обновить ядро.</string>
     <string name="module_changelog">Список изменений</string>
-    <string name="app_profile_export_to_clipboard">Экспортировать в буфер обмена</string>
-    <string name="app_profile_import_from_clipboard">Импортировать из буфера обмена</string>
-    <string name="app_profile_import_export">Импорт/Экспорт</string>
     <string name="settings_check_update">Проверять наличие обновлений</string>
     <string name="settings_check_update_summary">Автоматическая проверка обновлений при открытии приложения.</string>
     <string name="grant_root_failed">Не удалось выдать root!</string>
@@ -131,8 +110,6 @@
     <string name="install_only_support_ko_file">Поддерживаются только .ko файлы</string>
     <string name="settings_sucompat">Классическая команда SU</string>
     <string name="settings_sucompat_summary">Разрешить root-доступ через /system/bin/su в новых процессах.</string>
-    <string name="settings_kernel_umount">Размонтировать модули (на уровне ядра)</string>
-    <string name="settings_kernel_umount_summary">Размонтировать модули в ядре для профиля приложения.</string>
     <string name="settings_module_check_update">Проверять обновления модулей</string>
     <string name="install_select_partition">Выбрать раздел</string>
     <string name="app_profile_affects_following_apps">Влияет на следующие приложения</string>

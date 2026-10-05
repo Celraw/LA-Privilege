@@ -69,8 +69,6 @@ import com.latools.privilege.ui.component.material.SegmentedSwitchItem
 import com.latools.privilege.ui.component.material.SnackBarHost
 import com.latools.privilege.ui.component.material.TopBarBackButton
 import com.latools.privilege.ui.component.material.expressiveTopAppBarColors
-import com.latools.privilege.ui.component.profile.AppProfileConfig
-import com.latools.privilege.ui.component.profile.RootProfileConfig
 import com.latools.privilege.ui.component.statustag.StatusTag
 import com.latools.privilege.ui.util.ownerNameForUid
 import com.latools.privilege.ui.viewmodel.SuperUserViewModel
@@ -157,16 +155,8 @@ private fun AppProfileInner(
     declaredBackends: Set<PrivilegeBackend> = emptySet(),
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
 ) {
-    val isRootGranted = !isSpecialApp && profile.allowSu
     val userId = appUid / 100000
     val appId = appUid % 100000
-
-    val initialRootMode = if (profile.rootUseDefault) Mode.Default else Mode.Custom
-    var rootMode by rememberSaveable(profile) {
-        mutableStateOf(initialRootMode)
-    }
-    val nonRootMode = if (profile.nonRootUseDefault) Mode.Default else Mode.Custom
-    val mode = if (isRootGranted) rootMode else nonRootMode
 
     Column(modifier = modifier) {
         SegmentedColumn(
@@ -240,57 +230,13 @@ private fun AppProfileInner(
                         )
                     }
                 }
-                add {
-                    SegmentedListItem(
-                        headlineContent = { Text(stringResource(R.string.profile)) },
-                        supportingContent = { Text(mode.text, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
-                    )
-                }
             }
         )
 
-        Crossfade(targetState = isRootGranted, label = "") { current ->
-            Column(
-                modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
-            ) {
-                if (current) {
-                    ProfileBox(mode) {
-                        onProfileChange(
-                            profile.copy(rootUseDefault = it == Mode.Default)
-                        )
-                        rootMode = it
-                    }
-                    AnimatedVisibility(
-                        visible = mode == Mode.Custom,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        RootProfileConfig(
-                            fixedName = true,
-                            enabled = mode == Mode.Custom,
-                            profile = profile,
-                            onProfileChange = onProfileChange
-                        )
-                    }
-                } else {
-                    ProfileBox(mode) {
-                        onProfileChange(profile.copy(nonRootUseDefault = (it == Mode.Default)))
-                    }
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        AppProfileConfig(
-                            fixedName = true,
-                            profile = profile,
-                            enabled = mode == Mode.Custom,
-                            onProfileChange = onProfileChange
-                        )
-                    }
-                }
-                if (isUidGroup) {
+        Column(
+            modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
+        ) {
+            if (isUidGroup) {
                     val appItems = affectedApps.map<SuperUserViewModel.AppInfo, @Composable () -> Unit> { app ->
                         {
                             SegmentedListItem(
@@ -313,7 +259,6 @@ private fun AppProfileInner(
                     )
                 }
             }
-        }
     }
 }
 
@@ -331,7 +276,7 @@ private fun TopBar(
 ) {
     val haptic = LocalHapticFeedback.current
     LargeFlexibleTopAppBar(
-        title = { Text(stringResource(R.string.profile)) },
+        title = { Text(stringResource(R.string.superuser)) },
         navigationIcon = {
             TopBarBackButton(onClick = onBack)
         },
@@ -379,46 +324,6 @@ private fun TopBar(
     )
 }
 
-@Composable
-private fun ProfileBox(
-    mode: Mode,
-    onModeChange: (Mode) -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        val options = listOf(
-            Mode.Default to stringResource(R.string.profile_default),
-            Mode.Custom to stringResource(R.string.profile_custom),
-        )
-
-        options.forEachIndexed { index, (m, label) ->
-            ExpressiveToggleButton(
-                checked = mode == m,
-                onCheckedChange = { checked ->
-                    if (checked) {
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onModeChange(m)
-                    }
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) {
-                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
 
 @Preview
 @Composable
