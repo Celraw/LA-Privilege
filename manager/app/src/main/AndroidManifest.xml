@@ -13,6 +13,10 @@
          supported mechanism for surfacing UI from the background. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <!-- Android 16+ gates mDNS behind local network access; wireless-debugging-->
+    <!-- discovery cannot work without it. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <!-- The hub lists installed apps so the user can authorise them. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"

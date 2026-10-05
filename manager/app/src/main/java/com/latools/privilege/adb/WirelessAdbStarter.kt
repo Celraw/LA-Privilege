@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
-import com.latools.privilege.privilege.ServerActivator
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,7 +61,7 @@ object WirelessAdbStarter {
             AdbClient(HOST, port, key).use { client ->
                 client.connect()
                 val output = StringBuilder()
-                client.shellCommand(ServerActivator.buildOnDeviceCommand()) { bytes ->
+                client.shellCommand(Starter.internalCommand) { bytes ->
                     output.append(String(bytes, Charsets.UTF_8))
                 }
                 output.toString()

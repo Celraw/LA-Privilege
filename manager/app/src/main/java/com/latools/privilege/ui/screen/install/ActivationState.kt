@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.latools.privilege.adb.Starter
 import com.latools.privilege.adb.WirelessAdbStarter
 import com.latools.privilege.privilege.DeviceOwnerManager
 import com.latools.privilege.privilege.PrivilegeManager
@@ -53,7 +54,7 @@ fun rememberActivationState(): ActivationState {
     var ownerResult by remember { mutableStateOf<DeviceOwnerManager.ActivationResult?>(null) }
     var isOwner by remember { mutableStateOf(DeviceOwnerManager.isDeviceOwner) }
     var wirelessPaired by remember { mutableStateOf(WirelessAdbStarter.isPaired(context)) }
-    val command = remember { ServerActivator.buildStartCommand() }
+    val command = remember { "adb shell ${Starter.internalCommand}" }
 
     return ActivationState(
         status = status,

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project("la_privilege_adb")
+project("latools_privilege")
 
 set(CMAKE_CXX_STANDARD 17)
 
@@ -8,11 +8,16 @@ add_compile_options(-fdata-sections -ffunction-sections -fno-exceptions -fno-rtt
 
 find_package(boringssl REQUIRED CONFIG)
 
-# Only the pairing primitives (SPAKE2 + HKDF) are needed here. The privileged
-# service itself still starts through app_process, so Shizuku's starter target
-# is not built.
+# ADB wireless-debugging pairing primitives (SPAKE2 + HKDF).
 add_library(adb SHARED
         adb_pairing.cpp
         misc.cpp)
 
 target_link_libraries(adb log boringssl::crypto_static)
+
+# Shizuku's privileged bootstrap, shipped as an executable named libshizuku.so
+# and run over adb as the shell user. Kept as upstream has it.
+add_executable(libshizuku.so
+        starter.cpp misc.cpp selinux.cpp cgroup.cpp)
+
+target_link_libraries(libshizuku.so log)
