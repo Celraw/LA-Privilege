@@ -48,5 +48,4 @@
     <string name="module_changelog">Keitimų žurnalas</string>
     <string name="save_log">Saglabāt Žurnālus</string>
     <string name="profile_flags_desc_no_new_privs">Neleidžia toliau didinti privilegijų per KernelSU šio root profilio kontekste.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

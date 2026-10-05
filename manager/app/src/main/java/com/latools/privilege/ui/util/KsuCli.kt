@@ -31,14 +31,6 @@ private const val TAG = "KsuCli"
 
 data class FlashResult(val code: Int, val err: String, val showReboot: Boolean)
 
-object KsuCli {
-    /** True when a privilege backend is connected and usable. */
-    val isReady: Boolean get() = PrivilegeManager.status.value.connected
-}
-
-/** Run a raw shell command through the active backend. */
-fun execCommand(command: String): ShellResult = PrivilegeManager.exec(command)
-
 fun Uri.getFileName(context: Context): String? {
     var fileName: String? = null
     val contentResolver: ContentResolver = context.contentResolver
@@ -84,8 +76,6 @@ fun listModules(): String {
     }
     return array.toString()
 }
-
-fun getModuleCount(): Int = runCatching { JSONArray(listModules()).length() }.getOrDefault(0)
 
 fun getSuperuserCount(): Int = PrivilegeApi.getSuperuserCount()
 
@@ -149,40 +139,6 @@ fun reboot(reason: String = "") {
     PrivilegeManager.exec(command)
 }
 
-fun forceStopApp(packageName: String, userId: Int? = null) {
-    val userArg = userId?.let { " --user $it" } ?: ""
-    val result = PrivilegeManager.exec("am force-stop$userArg $packageName")
-    Log.i(TAG, "force stop $packageName result: ${result.code}")
-}
-
-fun launchApp(packageName: String, userId: Int? = null) {
-    val userArg = userId?.let { " --user $it" } ?: ""
-    val result = PrivilegeManager.exec(
-        "cmd package resolve-activity --brief$userArg $packageName | tail -n 1 | xargs cmd activity start-activity$userArg -n"
-    )
-    Log.i(TAG, "launch $packageName result: ${result.code}")
-}
-
-fun restartApp(packageName: String, userId: Int? = null) {
-    forceStopApp(packageName, userId)
-    launchApp(packageName, userId)
-}
-
 // ---- misc ------------------------------------------------------------------
 
 fun hasMagisk(): Boolean = false
-
-suspend fun getCurrentKmi(): String = ""
-
-suspend fun getSupportedKmis(): List<String> = emptyList()
-
-suspend fun isAbDevice(): Boolean = false
-
-suspend fun getDefaultPartition(): String = if (!android.os.Build.VERSION.RELEASE.contains("android12-")) "init_boot" else "boot"
-
-suspend fun getSlotSuffix(ota: Boolean): String = ""
-
-suspend fun getAvailablePartitions(): List<String> = emptyList()
-
-internal fun downloadsDir(): File =
-    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)

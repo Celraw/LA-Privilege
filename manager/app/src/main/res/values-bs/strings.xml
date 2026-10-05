@@ -50,5 +50,4 @@
     <string name="module_sort_action_first">Sortiraj</string>
     <string name="confirm">Potvrdi</string>
     <string name="profile_flags_desc_no_new_privs">Sprječava daljnju eskalaciju privilegija putem KernelSU-a unutar konteksta ovog root profila.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

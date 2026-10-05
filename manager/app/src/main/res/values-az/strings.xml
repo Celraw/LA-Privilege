@@ -53,5 +53,4 @@ Kanalımıza %2$s qoşulun</string>
     <string name="module_sort_enabled_first">Sıralama (Əvvəlcə aktivdir)</string>
     <string name="module_changelog">Dəyişikliklər jurnalı</string>
     <string name="profile_flags_desc_no_new_privs">Bu root profili kontekstində KernelSU vasitəsilə əlavə səlahiyyət yüksəltməsinin qarşısını alır.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

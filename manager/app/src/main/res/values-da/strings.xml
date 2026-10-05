@@ -56,13 +56,8 @@
     <string name="open">Åbn</string>
     <string name="enable_web_debugging">WebView-fejlsøgning</string>
     <string name="enable_web_debugging_summary">Kan bruges til at fejlfinde af WebUI. Aktiver kun når det er nødvendigt.</string>
-    <string name="direct_install">Direkte installation (Anbefalet)</string>
-    <string name="select_file">Vælg en fil og patch</string>
-    <string name="download_file">Download en fil og patch</string>
     <string name="download_dialog_title">Indtast billed-URL</string>
     <string name="download_dialog_msg">Fuldt OTA-billede eller fabriksbillede</string>
-    <string name="install_inactive_slot">Installer på inaktiv slot (efter OTA-opdatering)</string>
-    <string name="select_kmi">Vælg KMI</string>
     <string name="flashing">Flashing</string>
     <string name="flash_success">Flash-succes</string>
     <string name="flash_failed">Flash mislykkedes</string>
@@ -74,5 +69,4 @@
     <string name="refresh_refresh">Opdaterer…</string>
     <string name="refresh_complete">Opdateret</string>
     <string name="profile_flags_desc_no_new_privs">Forhindrer yderligere priviligeringseskalering via KernelSU inden for konteksten af denne root-profil.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

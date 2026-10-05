@@ -47,5 +47,4 @@
     <string name="module_start_downloading">डाउनलोड करणे सुरू करा: %s</string>
     <string name="save_log">लॉग जतन करा</string>
     <string name="profile_flags_desc_no_new_privs">या रूट प्रोफाइलच्या संदर्भात KernelSU द्वारे पुढील अधिकारवाढ रोखते.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

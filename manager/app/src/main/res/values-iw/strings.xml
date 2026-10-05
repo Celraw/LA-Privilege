@@ -48,5 +48,4 @@
     <string name="home_manager_version">גרסת מנהל</string>
     <string name="save_log">שמור יומנים</string>
     <string name="profile_flags_desc_no_new_privs">מונע הסלמת הרשאות נוספת דרך KernelSU מתוך ההקשר של פרופיל root זה.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

@@ -46,5 +46,4 @@
 </string>
     <string name="save_log">ذخیره گزارش‌ها</string>
     <string name="profile_flags_desc_no_new_privs">از افزایش بیشتر سطح دسترسی از طریق KernelSU در چارچوب این پروفایل روت جلوگیری می‌کند.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

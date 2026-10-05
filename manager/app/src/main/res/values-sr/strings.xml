@@ -3,5 +3,4 @@
     <string name="home">Почетна</string>
     <string name="save_log">Сачувај Дневнике</string>
     <string name="profile_flags_desc_no_new_privs">Sprečava dalje podizanje privilegija putem KernelSU-a u okviru ovog root profila.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

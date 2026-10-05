@@ -30,5 +30,4 @@
     <string name="home_manager_version">Versi manager</string>
     <string name="save_log">Simpan Log</string>
     <string name="profile_flags_desc_no_new_privs">Menghalang peningkatan keistimewaan lanjut melalui KernelSU dalam konteks profil root ini.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

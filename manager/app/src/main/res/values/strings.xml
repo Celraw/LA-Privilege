@@ -19,7 +19,6 @@
     <string name="seccomp_status_filter">Filter</string>
     <string name="seccomp_status_unknown">Unknown</string>
     <string name="superuser">Authorized apps</string>
-    <string name="granted_apps">Granted Apps</string>
     <string name="module_failed_to_enable">Failed to enable module: %s</string>
     <string name="module_failed_to_disable">Failed to disable module: %s</string>
     <string name="module_empty">No module installed</string>
@@ -93,25 +92,10 @@
     <string name="home_backend_role_none">No privilege provider is connected yet</string>
 
     <!-- ADB wireless-debugging pairing (starter ported from Shizuku) -->
-    <string name="adb_pairing_channel">ADB pairing</string>
-    <string name="adb_pairing_succeed_title">Paired</string>
-    <string name="adb_pairing_succeed_text">Wireless debugging is paired</string>
-    <string name="adb_pairing_failed_title">Pairing failed</string>
-    <string name="adb_pairing_cannot_connect_port">Cannot connect to that port</string>
-    <string name="adb_pairing_code_wrong">Wrong pairing code</string>
-    <string name="adb_pairing_key_store_error">Cannot store the ADB key</string>
-    <string name="adb_pairing_stop_searching">Stop searching</string>
-    <string name="adb_pairing_retry">Retry</string>
-    <string name="adb_pairing_code_hint">Pairing code</string>
-    <string name="adb_pairing_input_code">Enter the pairing code</string>
-    <string name="adb_pairing_searching">Searching for the pairing service</string>
-    <string name="adb_pairing_service_found">Pairing service found</string>
-    <string name="adb_pairing_working">Pairing\u2026</string>
 
     <!-- Activating the shell layer over wireless debugging, with no computer. -->
     <string name="activation_wireless_pair">Pair over wireless debugging</string>
     <string name="activation_wireless_activate">Activate over wireless debugging</string>
-    <string name="activation_wireless_pair_required">Please go through the pairing step first.</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_check_update_summary">Automatically check for updates when opening the app.</string>
     <string name="settings_enable_predictive_back">Predictive back gesture</string>
@@ -128,13 +112,8 @@
     <string name="close">Close</string>
     <string name="enable_web_debugging">WebView debugging</string>
     <string name="enable_web_debugging_summary">Can be used to debug WebUI. Please enable only when needed.</string>
-    <string name="direct_install">Direct install (Recommended)</string>
-    <string name="select_file">Select a file and patch</string>
-    <string name="download_file">Download a file and patch</string>
     <string name="download_dialog_title">Enter URL</string>
     <string name="download_dialog_msg">Full OTA image or factory image</string>
-    <string name="install_inactive_slot">Install to inactive slot (After OTA)</string>
-    <string name="select_kmi">Select KMI</string>
     <string name="flashing">Flashing</string>
     <string name="flash_success">Flash success</string>
     <string name="flash_failed">Flash failed</string>
@@ -198,8 +177,6 @@
     <string name="module_shortcut_permission_tip_default">If shortcut creation fails, please enable desktop shortcut permission for this app in system settings.</string>
     <string name="no_such_module">Module %s does not exist</string>
     <string name="module_unavailable">Module %s is disabled, updating, or pending removal</string>
-    <string name="current_kmi">KMI version of this device: %s</string>
-    <string name="current_device_kmi">This device KMI</string>
     <string name="settings_enable_blur">Blur</string>
     <string name="settings_enable_blur_summary">Enable blur effect for top and bottom bars.</string>
     <string name="settings_floating_bottom_bar">Floating bottom bar</string>

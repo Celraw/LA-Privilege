@@ -57,13 +57,8 @@
     <string name="settings_pager_gesture_native">預設</string>
     <string name="settings_pager_gesture_cross_axis">跨軸攔截</string>
     <string name="settings_pager_gesture_ios_like">iOS 風格</string>
-    <string name="select_file">選擇並修補檔案</string>
-    <string name="download_file">下載並修補檔案</string>
     <string name="download_dialog_title">輸入連結</string>
     <string name="download_dialog_msg">完整 OTA 映像或原廠映像</string>
-    <string name="install_inactive_slot">安裝至非作用擴充槽（適用於 OTA 更新過後）</string>
-    <string name="direct_install">直接安裝（推薦）</string>
-    <string name="select_kmi">選擇 KMI</string>
     <string name="flashing">正在閃刷</string>
     <string name="flash_success">閃刷成功</string>
     <string name="flash_failed">閃刷失敗</string>
@@ -99,20 +94,6 @@
     <string name="home_backend_role_none">尚未連線任何權限提供方</string>
 
     <!-- ADB 無線偵錯配對 -->
-    <string name="adb_pairing_channel">ADB 配對</string>
-    <string name="adb_pairing_succeed_title">配對成功</string>
-    <string name="adb_pairing_succeed_text">已與無線偵錯完成配對</string>
-    <string name="adb_pairing_failed_title">配對失敗</string>
-    <string name="adb_pairing_cannot_connect_port">無法連線該連接埠</string>
-    <string name="adb_pairing_code_wrong">配對碼錯誤</string>
-    <string name="adb_pairing_key_store_error">無法儲存 ADB 金鑰</string>
-    <string name="adb_pairing_stop_searching">停止搜尋</string>
-    <string name="adb_pairing_retry">重試</string>
-    <string name="adb_pairing_code_hint">配對碼</string>
-    <string name="adb_pairing_input_code">請輸入配對碼</string>
-    <string name="adb_pairing_searching">正在搜尋配對服務</string>
-    <string name="adb_pairing_service_found">已找到配對服務</string>
-    <string name="adb_pairing_working">正在配對…</string>
     <string name="log_saved">已儲存運作日誌</string>
     <string name="processing">處理中…</string>
     <string name="refresh_pulling">下拉刷新</string>
@@ -149,5 +130,4 @@
     <string name="sort_by_update_time">更新時間</string>
     <string name="sort_reverse">倒序</string>
     <string name="profile_flags_desc_no_new_privs">防止在此 Root Profile 的上下文中透過 KernelSU 進一步提升權限</string>
-    <string name="granted_apps">授權應用</string>
 </resources>

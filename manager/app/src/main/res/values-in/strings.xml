@@ -76,13 +76,8 @@
     <string name="close">Tutup</string>
     <string name="enable_web_debugging">Debugging WebView</string>
     <string name="enable_web_debugging_summary">Dapat digunakan untuk mendebug WebUI. Harap aktifkan hanya saat diperlukan.</string>
-    <string name="direct_install">Pasang langsung (Disarankan)</string>
-    <string name="select_file">Pilih dan tambal berkas</string>
-    <string name="download_file">Unduh dan tambal berkas</string>
     <string name="download_dialog_title">Masukkan URL image</string>
     <string name="download_dialog_msg">Image OTA penuh atau image pabrik</string>
-    <string name="install_inactive_slot">Pasang ke slot tidak aktif (Setelah OTA)</string>
-    <string name="select_kmi">Pilih KMI</string>
     <string name="flashing">Memasang</string>
     <string name="flash_success">Pemasangan berhasil</string>
     <string name="flash_failed">Pemasangan gagal</string>
@@ -143,8 +138,6 @@
     <string name="module_shortcut_permission_tip_default">Jika pembuatan pintasan gagal, harap aktifkan izin pintasan layar utama untuk aplikasi ini di setelan sistem.</string>
     <string name="no_such_module">Modul %s tidak tersedia</string>
     <string name="module_unavailable">Modul %s dinonaktifkan, diperbarui, atau menunggu dihapus</string>
-    <string name="current_kmi">Versi KMI perangkat ini: %s</string>
-    <string name="current_device_kmi">Ini perangkat KMI</string>
     <string name="settings_enable_blur">Blur</string>
     <string name="settings_enable_blur_summary">Aktifkan efek blur untuk bilah atas dan bawah</string>
     <string name="settings_floating_bottom_bar">Bilah bawah mengambang</string>
@@ -174,5 +167,4 @@
     <string name="nav_rail_collapse">Ciutkan bilah navigasi</string>
     <string name="settings_navigation_badge">Lencana navigasi</string>
     <string name="settings_navigation_badge_summary">Tampilkan jumlah aplikasi yang diberi akses dan modul aktif pada bilah navigasi</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

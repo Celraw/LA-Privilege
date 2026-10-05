@@ -50,13 +50,8 @@
     <string name="enable_web_debugging_summary">Kan worden gebruikt om WebUI te debuggen. Schakel dit alleen in als dat nodig is.</string>
     <string name="open">Open</string>
     <string name="settings_check_update_summary">Controleer automatisch op updates bij het openen van de app.</string>
-    <string name="direct_install">Directe installatie (aanbevolen)</string>
-    <string name="select_file">Kies en patch een bestand</string>
-    <string name="download_file">Download en patch een bestand</string>
     <string name="download_dialog_title">Afbeeldings-URL invoeren</string>
     <string name="download_dialog_msg">Volledige OTA-image of fabrieksimage</string>
-    <string name="install_inactive_slot">Installeren in inactief slot (na OTA)</string>
-    <string name="select_kmi">KMI selecteren</string>
     <string name="flashing">Knipperen</string>
     <string name="save_log">Logboeken Opslaan</string>
     <string name="flash_success">Flash-succes</string>
@@ -79,5 +74,4 @@
     <string name="metamodule_uninstall_confirm">Weet je zeker dat je module %s wilt verwijderen? Deze actie heeft gevolgen voor alle modules en bepaalde functies van de metamodule (zoals mounten) zullen niet meer werken.</string>
     <string name="module_action_success">Moduleactie succesvol uitgevoerd.</string>
     <string name="profile_flags_desc_no_new_privs">Voorkomt verdere bevoegdheidsescalatie via KernelSU binnen de context van dit root-profiel.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

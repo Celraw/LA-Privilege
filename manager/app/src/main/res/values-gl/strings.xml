@@ -2,5 +2,4 @@
 <resources>
     <string name="home">Inicio</string>
     <string name="profile_flags_desc_no_new_privs">Impide unha maior escalada de privilexios mediante KernelSU dentro do contexto deste perfil root.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

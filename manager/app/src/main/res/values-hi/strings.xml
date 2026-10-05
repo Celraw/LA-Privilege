@@ -49,5 +49,4 @@
     <string name="home_manager_version">मैनेजर वर्जन</string>
     <string name="save_log">लॉग सहेजें</string>
     <string name="profile_flags_desc_no_new_privs">इस रूट प्रोफाइल के संदर्भ में KernelSU के माध्यम से आगे विशेषाधिकार बढ़ाने से रोकता है।</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

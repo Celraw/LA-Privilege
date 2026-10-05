@@ -50,13 +50,8 @@
     <string name="settings_check_update_summary">التحقق تلقائيًا من وجود تحديثات عند فتح التطبيق</string>
     <string name="enable_web_debugging">تمكين تصحيح أخطاء WebView</string>
     <string name="enable_web_debugging_summary">يمكن استخدامه لتصحيح أخطاء WebUI، يرجى تمكينه فقط عند الحاجة.</string>
-    <string name="select_file">اختيار ملف وتصحيحه</string>
-    <string name="download_file">تنزيل ملف وتصحيحه</string>
     <string name="download_dialog_title">أدخل رابط الملف</string>
     <string name="download_dialog_msg">ملف OTA كاملة أو ملف المصنع</string>
-    <string name="direct_install">تثبيت مباشر (موصى به)</string>
-    <string name="install_inactive_slot">التثبيت على فتحة غير نشطة (بعد OTA)</string>
-    <string name="select_kmi">اختر KMI</string>
     <string name="flashing">تركيب</string>
     <string name="flash_success">نجح التركيب</string>
     <string name="flash_failed">فشل التركيب</string>
@@ -68,5 +63,4 @@
     <string name="module_install_prompt_with_name">الحزم الاتيه سيتم تثبيتها %1$s</string>
     <string name="confirm">تأكيد</string>
     <string name="profile_flags_desc_no_new_privs">يمنع المزيد من تصعيد الصلاحيات عبر KernelSU من داخل سياق ملف تعريف الروت هذا.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

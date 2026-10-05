@@ -2,5 +2,4 @@
 <resources>
     <string name="home">ទំព័រដើម</string>
     <string name="profile_flags_desc_no_new_privs">ទប់ស្កាត់ការបង្កើនសិទ្ធិបន្ថែមតាមរយៈ KernelSU នៅក្នុងបរិបទនៃប្រវត្តិរូប root នេះ។</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

@@ -51,19 +51,13 @@ Csatlakozzon a %2$s csatornánkhoz</string>
     <string name="enable_web_debugging_summary">A WebUI hibakeresésére használható, csak szükség esetén engedélyezze.</string>
     <string name="enable_web_debugging">WebView hibakeresés engedélyezése</string>
     <string name="open">Megnyitás</string>
-    <string name="select_kmi">KMI kiválasztása</string>
     <string name="flashing">Telepítés</string>
     <string name="flash_success">Sikeres telepítés</string>
     <string name="flash_failed">Sikertelen telepítés</string>
-    <string name="install_inactive_slot">Telepítés inaktív helyre (OTA után)</string>
-    <string name="select_file">Fájl kiválasztása és módosítása</string>
-    <string name="download_file">Fájl letöltése és módosítása</string>
     <string name="download_dialog_title">Adja meg a kép URL-jét</string>
     <string name="download_dialog_msg">Teljes OTA-kép vagy gyári kép</string>
     <string name="action">Művelet</string>
-    <string name="direct_install">Közvetlen telepítés (Ajánlott)</string>
     <string name="settings_check_update_summary">Automatikusan keressen frissítéseket az alkalmazás megnyitásakor</string>
     <string name="log_saved">Mentett naplók</string>
     <string name="profile_flags_desc_no_new_privs">Megakadályozza a jogosultságok további kiterjesztését a KernelSU-n keresztül ezen root profil kontextusán belül.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

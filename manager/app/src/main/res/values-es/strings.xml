@@ -50,18 +50,12 @@
     <string name="module_changelog">Registro de cambios</string>
     <string name="save_log">Guardar registros</string>
     <string name="enable_web_debugging">Activar la depuración de WebView</string>
-    <string name="select_kmi">Selecciona KMI</string>
-    <string name="direct_install">Instalación directa (Recomendada)</string>
     <string name="flash_failed">Flash falló</string>
     <string name="flash_success">Éxito de Flash</string>
     <string name="open">Abrir</string>
-    <string name="select_file">Seleccionar y parchar un archivo</string>
-    <string name="download_file">Descargar y parchar un archivo</string>
     <string name="download_dialog_title">Introduzca la URL de la imagen</string>
     <string name="download_dialog_msg">Imagen OTA completa o imagen de fábrica</string>
-    <string name="install_inactive_slot">Instalar en ranura inactiva (Después de OTA)</string>
     <string name="settings_check_update_summary">Comprobación automática de actualizaciones al abrir la aplicación</string>
     <string name="enable_web_debugging_summary">Puede ser usado para depurar WebUI, por favor habilítalo sólo cuando sea necesario.</string>
     <string name="profile_flags_desc_no_new_privs">Impide una mayor escalada de privilegios mediante KernelSU dentro del contexto de este perfil root.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

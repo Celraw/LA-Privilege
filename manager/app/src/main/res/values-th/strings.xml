@@ -49,13 +49,8 @@
     <string name="open">เปิด</string>
     <string name="settings_check_update_summary">ตรวจสอบการอัปเดตโดยอัตโนมัติเมื่อเปิดแอป</string>
     <string name="enable_web_debugging">การแก้ไขข้อบกพร่อง WebView</string>
-    <string name="select_kmi">เลือก KMI</string>
-    <string name="select_file">เลือกไฟล์และแพตช์</string>
-    <string name="download_file">ดาวน์โหลดไฟล์และแพตช์</string>
     <string name="download_dialog_title">ป้อน URL ของอิมเมจ</string>
     <string name="download_dialog_msg">อิมเมจ OTA เต็มรูปแบบหรืออิมเมจโรงงาน</string>
-    <string name="install_inactive_slot">ติดตั้งลงในสล็อตที่ไม่ใช้งาน (หลังจาก OTA)</string>
-    <string name="direct_install">ติดตั้งโดยตรง (แนะนำ)</string>
     <string name="enable_web_debugging_summary">ใช้เพื่อดีบัก WebUI เท่านั้น โปรดเปิดใช้งานเมื่อจำเป็น</string>
     <string name="flashing">กำลังแฟลช</string>
     <string name="flash_success">แฟลชสำเร็จ</string>
@@ -121,8 +116,5 @@
     <string name="module_shortcut_permission_tip_default">หากการสร้างทางลัดล้มเหลว โปรดให้สิทธิ์อนุญาตให้สร้างทางลัดบนเดสก์ท็อปสำหรับแอปนี้ในการตั้งค่าระบบ</string>
     <string name="no_such_module">โมดูล %s ไม่มีอยู่</string>
     <string name="module_unavailable">โมดูล %s ถูกปิดใช้งาน หรือกำลังอัปเดต หรือกำลังรอถอนการติดตั้ง</string>
-    <string name="current_kmi">เวอร์ชัน KMI ของอุปกรณ์นี้: %s</string>
-    <string name="current_device_kmi">อุปกรณ์นี้ใช้ KMI</string>
     <string name="profile_flags_desc_no_new_privs">ป้องกันการยกระดับสิทธิ์เพิ่มเติมผ่าน KernelSU ภายในบริบทของโปรไฟล์รูทนี้</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

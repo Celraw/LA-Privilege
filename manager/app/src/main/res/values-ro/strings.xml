@@ -50,17 +50,11 @@
     <string name="enable_web_debugging">Activează depanarea WebView</string>
     <string name="enable_web_debugging_summary">Poate fi folosit pentru a depana WebUI, activează numai când este necesar.</string>
     <string name="open">Deschide</string>
-    <string name="select_kmi">Selectează KMI</string>
-    <string name="direct_install">Instalare directă (recomandat)</string>
-    <string name="select_file">Selectează și patchuiește un fișier</string>
-    <string name="download_file">Descarcă și patchuiește un fișier</string>
     <string name="download_dialog_title">Introduceți URL-ul imaginii</string>
     <string name="download_dialog_msg">Imagine OTA completă sau imagine de fabrică</string>
-    <string name="install_inactive_slot">Instalează într-un slot inactiv (după OTA)</string>
     <string name="flashing">Instalare</string>
     <string name="flash_success">Instalare reușită</string>
     <string name="flash_failed">Instalarea a eșuat</string>
     <string name="save_log">Salvează Jurnale</string>
     <string name="profile_flags_desc_no_new_privs">Împiedică escaladarea suplimentară a privilegiilor prin KernelSU în contextul acestui profil root.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

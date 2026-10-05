@@ -50,17 +50,11 @@
     <string name="settings_check_update_summary">Controlla automaticamente la disponibilità di aggiornamenti all\'apertura dell\'applicazione</string>
     <string name="enable_web_debugging">Abilita il debug di WebView</string>
     <string name="enable_web_debugging_summary">Può essere usato per svolgere il debug di WebUI, è consigliato attivarlo solo quando necessario.</string>
-    <string name="select_kmi">Scegli il KMI</string>
-    <string name="direct_install">Installazione diretta (Raccomandata)</string>
-    <string name="select_file">Seleziona un file e applica la patch</string>
-    <string name="download_file">Scarica un file e applica la patch</string>
     <string name="download_dialog_title">Inserisci l\'URL dell\'immagine</string>
     <string name="download_dialog_msg">Immagine OTA completa o immagine di fabbrica</string>
-    <string name="install_inactive_slot">Installa nello slot inattivo (dopo OTA)</string>
     <string name="flashing">Installazione</string>
     <string name="flash_success">Installazione completata</string>
     <string name="flash_failed">Installazione fallita</string>
     <string name="save_log">Salva Registri</string>
     <string name="profile_flags_desc_no_new_privs">Impedisce un\'ulteriore escalation dei privilegi tramite KernelSU nel contesto di questo profilo root.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

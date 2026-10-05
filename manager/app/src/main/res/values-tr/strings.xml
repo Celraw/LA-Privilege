@@ -50,13 +50,8 @@
     <string name="open">Aç</string>
     <string name="enable_web_debugging">WebView hata ayıklaması</string>
     <string name="enable_web_debugging_summary">Web kullanıcı arayüzünde hata ayıklamak için kullanılabilir, lütfen yalnızca gerektiğinde etkinleştirin.</string>
-    <string name="direct_install">Doğrudan kur (Tavsiye edilen)</string>
-    <string name="select_file">Bir dosya seçin ve yamalayın</string>
-    <string name="download_file">Bir dosya indirin ve yamalayın</string>
     <string name="download_dialog_title">Görüntü URL\'sini girin</string>
     <string name="download_dialog_msg">Tam OTA görüntüsü veya fabrika görüntüsü</string>
-    <string name="install_inactive_slot">Etkin olmayan yuvaya kur (OTA\'dan sonra)</string>
-    <string name="select_kmi">KMI seçin</string>
     <string name="flash_success">Flaşlama başarılı</string>
     <string name="flashing">Flaşlanıyor</string>
     <string name="flash_failed">Flaşlama başarısız</string>
@@ -131,8 +126,6 @@
     <string name="module_shortcut_permission_tip_default">Kısayol oluşturma işlemi başarısız olursa, lütfen sistem ayarlarından bu uygulama için masaüstü kısayolu iznini etkinleştirin.</string>
     <string name="no_such_module">%s modülü mevcut değil</string>
     <string name="module_unavailable">%s modülü devre dışı, güncelleniyor veya kaldırılmayı bekliyor</string>
-    <string name="current_kmi">Bu cihazın KMI sürümü: %s</string>
-    <string name="current_device_kmi">Bu cihazın KMI</string>
     <string name="settings_enable_blur">Bulanıklık</string>
     <string name="settings_enable_blur_summary">Üst ve alt çubuklar için bulanıklaştırma efektini etkinleştir</string>
     <string name="settings_floating_bottom_bar">Yüzen alt çubuk</string>
@@ -150,5 +143,4 @@
     <string name="download_cancel">İptal</string>
     <string name="download_install">Yükle</string>
     <string name="profile_flags_desc_no_new_privs">Bu root profili bağlamında KernelSU aracılığıyla daha fazla ayrıcalık yükseltmesini engeller.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

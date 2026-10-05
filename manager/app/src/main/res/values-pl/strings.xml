@@ -48,13 +48,8 @@
     <string name="module_changelog">Dziennik zmian</string>
     <string name="enable_web_debugging">Debugowanie WebView</string>
     <string name="enable_web_debugging_summary">Może być użyte do debugowania WebUI. Włącz tylko w razie potrzeby.</string>
-    <string name="select_kmi">Wybierz KMI</string>
-    <string name="direct_install">Instalacja bezpośrednia (zalecane)</string>
-    <string name="select_file">Wybierz i załataj plik</string>
-    <string name="download_file">Pobierz i załataj plik</string>
     <string name="download_dialog_title">Wprowadź URL obrazu</string>
     <string name="download_dialog_msg">Pełny obraz OTA lub obraz fabryczny</string>
-    <string name="install_inactive_slot">Zainstaluj do nieaktywnego slotu (po aktualizcji OTA)</string>
     <string name="open">Otwórz</string>
     <string name="settings_check_update_summary">Wyszukuj aktualizacje automatycznie przy otwieraniu aplikacji.</string>
     <string name="flashing">Flashowanie</string>
@@ -102,5 +97,4 @@
     <string name="tab_releases">Wydania</string>
     <string name="tab_info">Informacje</string>
     <string name="profile_flags_desc_no_new_privs">Zapobiega dalszemu podnoszeniu uprawnień przez KernelSU w kontekście tego profilu root.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

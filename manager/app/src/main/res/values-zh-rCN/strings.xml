@@ -19,7 +19,6 @@
     <string name="seccomp_status_filter">过滤模式</string>
     <string name="seccomp_status_unknown">未知</string>
     <string name="superuser">授权应用</string>
-    <string name="granted_apps">授权应用</string>
     <string name="module_failed_to_enable">无法启用模块：%s</string>
     <string name="module_failed_to_disable">无法禁用模块：%s</string>
     <string name="module_empty">没有安装模块</string>
@@ -90,25 +89,10 @@
     <string name="home_backend_role_none">尚未连接任何权限提供方</string>
 
     <!-- ADB 无线调试配对 -->
-    <string name="adb_pairing_channel">ADB 配对</string>
-    <string name="adb_pairing_succeed_title">配对成功</string>
-    <string name="adb_pairing_succeed_text">已与无线调试完成配对</string>
-    <string name="adb_pairing_failed_title">配对失败</string>
-    <string name="adb_pairing_cannot_connect_port">无法连接该端口</string>
-    <string name="adb_pairing_code_wrong">配对码错误</string>
-    <string name="adb_pairing_key_store_error">无法保存 ADB 密钥</string>
-    <string name="adb_pairing_stop_searching">停止搜索</string>
-    <string name="adb_pairing_retry">重试</string>
-    <string name="adb_pairing_code_hint">配对码</string>
-    <string name="adb_pairing_input_code">请输入配对码</string>
-    <string name="adb_pairing_searching">正在搜索配对服务</string>
-    <string name="adb_pairing_service_found">已找到配对服务</string>
-    <string name="adb_pairing_working">正在配对…</string>
 
     <!-- 通过无线调试激活 shell 层，无需电脑 -->
     <string name="activation_wireless_pair">无线调试配对</string>
     <string name="activation_wireless_activate">通过无线调试激活</string>
-    <string name="activation_wireless_pair_required">请先完成无线调试配对</string>
     <string name="module_changelog">更新日志</string>
     <string name="settings_check_update_summary">在应用启动后自动检查是否有最新版</string>
     <string name="settings_enable_predictive_back">预测性返回手势</string>
@@ -125,13 +109,8 @@
     <string name="close">关闭</string>
     <string name="enable_web_debugging">WebView 调试</string>
     <string name="enable_web_debugging_summary">可用于调试 WebUI，请仅在需要时启用</string>
-    <string name="direct_install">直接安装（推荐）</string>
-    <string name="select_file">选择文件并修补</string>
-    <string name="download_file">下载文件并修补</string>
     <string name="download_dialog_title">输入链接</string>
     <string name="download_dialog_msg">完整 OTA 镜像或 factory 镜像</string>
-    <string name="install_inactive_slot">安装到未使用的槽位（OTA 后）</string>
-    <string name="select_kmi">选择 KMI</string>
     <string name="flashing">刷写中</string>
     <string name="flash_success">刷写完成</string>
     <string name="flash_failed">刷写失败</string>
@@ -197,8 +176,6 @@
     <string name="module_shortcut_permission_tip_default">若创建快捷方式失败，请在系统设置中为本应用启用桌面快捷方式权限</string>
     <string name="no_such_module">模块 %s 不存在</string>
     <string name="module_unavailable">模块 %s 被禁用，待更新或待卸载</string>
-    <string name="current_kmi">本设备 KMI 版本：%s</string>
-    <string name="current_device_kmi">当前设备的 KMI</string>
     <string name="module_action_success">模块 action 执行成功。</string>
     <string name="settings_enable_blur">模糊</string>
     <string name="settings_enable_blur_summary">启用顶栏和底栏的模糊效果</string>

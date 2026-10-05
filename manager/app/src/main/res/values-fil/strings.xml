@@ -56,13 +56,8 @@
     <string name="open">Buksan</string>
     <string name="enable_web_debugging">I-enable ang pag-debug ng WebView</string>
     <string name="enable_web_debugging_summary">Maaaring gamitin para i-debug ang WebUI. Mangyaring paganahin kung kinakailangan lang.</string>
-    <string name="direct_install">Direktang pag-install (Inirerekomenda)</string>
-    <string name="select_file">Pumili ng file at i-patch</string>
-    <string name="download_file">I-download ang file at i-patch</string>
     <string name="download_dialog_title">Ilagay ang URL ng imahe</string>
     <string name="download_dialog_msg">Buong OTA na imahe o factory na imahe</string>
-    <string name="install_inactive_slot">I-install sa hindi aktibong slot (Pagkatapos ng OTA)</string>
-    <string name="select_kmi">Pumili ng KMI</string>
     <string name="flashing">Nagfa-flash</string>
     <string name="flash_success">Matagumpay ang pag-flash</string>
     <string name="flash_failed">Nabigo ang pag-flash</string>
@@ -72,5 +67,4 @@
     <string name="module_repos_source_code">Source code</string>
     <string name="metamodule_uninstall_confirm">Sigurado ka ba gusto mong i-uninstall ang module na %s? Aapektuhan ng aksyon na ito ang lahat ng mga module, at hindi na gagana ang mga feature na ibinigay ng metamodule (tulad ng pag-mount).</string>
     <string name="profile_flags_desc_no_new_privs">Pinipigilan ang karagdagang pagtaas ng pribilehiyo sa pamamagitan ng KernelSU mula sa loob ng konteksto ng root profile na ito.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

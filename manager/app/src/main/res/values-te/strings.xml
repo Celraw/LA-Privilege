@@ -11,5 +11,4 @@
     <string name="module_empty">మాడ్యూల్ ఏదీ ఇన్‌స్టాల్ చేయబడలేదు</string>
     <string name="save_log">లాగ్‌లు సేవ్ చేయండి</string>
     <string name="profile_flags_desc_no_new_privs">ఈ రూట్ ప్రొఫైల్ సందర్భంలో KernelSU ద్వారా మరింత హక్కుల పెంపును నిరోధిస్తుంది.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

@@ -50,13 +50,8 @@
     <string name="open">Abrir</string>
     <string name="enable_web_debugging">Ativar depuração do WebView</string>
     <string name="enable_web_debugging_summary">Pode ser usado para depurar o WebUI. Por favor, ative somente quando necessário.</string>
-    <string name="select_file">Selecione e corrija um arquivo</string>
-    <string name="download_file">Baixe e corrija um arquivo</string>
     <string name="download_dialog_title">Insira o URL da imagem</string>
     <string name="download_dialog_msg">Imagem OTA completa ou imagem de fábrica</string>
-    <string name="direct_install">Instalação direta (recomendada)</string>
-    <string name="install_inactive_slot">Instalar no slot inativo (após o OTA)</string>
-    <string name="select_kmi">Selecionar KMI</string>
     <string name="flash_failed">Flash falhou</string>
     <string name="flashing">Flashando</string>
     <string name="flash_success">Flash bem-sucedido</string>
@@ -68,5 +63,4 @@
     <string name="confirm">Confirmar</string>
     <string name="module_install_prompt_with_name">Os seguintes módulos serão instalados: %1$s</string>
     <string name="profile_flags_desc_no_new_privs">Impede uma escalada adicional de privilégios via KernelSU no contexto deste perfil root.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

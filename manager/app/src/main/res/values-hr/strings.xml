@@ -55,13 +55,8 @@
     <string name="open">Otvori</string>
     <string name="enable_web_debugging">WebView otklanjanje pogrešaka</string>
     <string name="enable_web_debugging_summary">Može se koristiti za otklanjanje pogrešaka u WebUI-ju. Omogućite samo kada je potrebno.</string>
-    <string name="direct_install">Izravna instalacija (preporučeno)</string>
-    <string name="select_file">Odaberite datoteku i patchirajte je</string>
-    <string name="download_file">Preuzmite datoteku i patchirajte je</string>
     <string name="download_dialog_title">Unesite URL slike</string>
     <string name="download_dialog_msg">Potpuna OTA slika ili tvornička slika</string>
-    <string name="install_inactive_slot">Instaliraj u neaktivni utor (nakon OTA)</string>
-    <string name="select_kmi">Odaberi KMI</string>
     <string name="flashing">Flešanje</string>
     <string name="flash_success">Uspješno flešano</string>
     <string name="flash_failed">Neuspješno flešanje</string>
@@ -102,5 +97,4 @@
     <string name="tab_releases">Izdanja</string>
     <string name="tab_info">Info</string>
     <string name="profile_flags_desc_no_new_privs">Sprječava daljnju eskalaciju privilegija putem KernelSU-a unutar konteksta ovog root profila.</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>

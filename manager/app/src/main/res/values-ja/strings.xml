@@ -50,11 +50,6 @@
     <string name="open">開く</string>
     <string name="enable_web_debugging">WebView デバッグ</string>
     <string name="enable_web_debugging_summary">WebUI のデバッグに使用できます。必要な場合にのみ有効にしてください。</string>
-    <string name="select_kmi">KMI を選択してください</string>
-    <string name="install_inactive_slot">非アクティブなスロットにインストール (OTA 後)</string>
-    <string name="direct_install">直接インストール (推奨)</string>
-    <string name="select_file">パッチするファイルを選択</string>
-    <string name="download_file">パッチするファイルをダウンロード</string>
     <string name="download_dialog_title">イメージ URL を入力</string>
     <string name="download_dialog_msg">完全な OTA イメージまたはファクトリーイメージ</string>
     <string name="flashing">フラッシュ</string>
@@ -114,8 +109,6 @@
     <string name="module_shortcut_permission_tip_default">ショートカットの作成に失敗した場合は、システム設定でこのアプリに対してホーム画面ショートカットの権限を有効にしてください。</string>
     <string name="no_such_module">モジュール %s は存在しません</string>
     <string name="module_unavailable">モジュール %s は無効、更新中、または削除の待機状態にあります</string>
-    <string name="current_kmi">このデバイスの KMI バージョン: %s</string>
-    <string name="current_device_kmi">このデバイスの KMI</string>
     <string name="color_deep_purple">ディープパープル</string>
     <string name="color_indigo">インディゴ</string>
     <string name="color_cyan">シアン</string>
@@ -124,5 +117,4 @@
     <string name="color_blue_grey">ブルーグレー</string>
     <string name="color_sakura">桜</string>
     <string name="profile_flags_desc_no_new_privs">この root プロファイルのコンテキスト内で、KernelSU を介したさらなる権限昇格を防止します。</string>
-    <string name="granted_apps">Granted Apps</string>
 </resources>
