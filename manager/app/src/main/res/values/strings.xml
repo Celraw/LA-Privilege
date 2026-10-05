@@ -24,7 +24,7 @@
     <string name="seccomp_status_strict">Strict</string>
     <string name="seccomp_status_filter">Filter</string>
     <string name="seccomp_status_unknown">Unknown</string>
-    <string name="superuser">Superuser</string>
+    <string name="superuser">Authorized apps</string>
     <string name="granted_apps">Granted Apps</string>
     <string name="sulog_log_files">Log files</string>
     <string name="sulog_failed_to_load">Failed to load SU log</string>
@@ -119,7 +119,21 @@
     <string name="force_stop_app">Force stop</string>
     <string name="restart_app">Restart</string>
     <string name="failed_to_update_sepolicy">Failed to update SELinux rules for %s</string>
-    <string name="su_not_allowed">Couldn\'t grant Superuser access to %s</string>
+    <string name="su_not_allowed">Couldn\'t authorize %s</string>
+
+    <!-- Authorization request sheet, shown when another app asks to borrow this hub's privilege. -->
+    <string name="grant_request_title">Authorization request</string>
+    <string name="grant_request_row_package">Package</string>
+    <string name="grant_request_row_uid">UID</string>
+    <string name="grant_request_row_backend">Privilege source</string>
+    <string name="grant_request_backend_none">Not connected</string>
+    <string name="grant_request_backend_shizuku">Shizuku (ADB shell)</string>
+    <string name="grant_request_backend_dhizuku">Dhizuku (device owner)</string>
+    <string name="grant_request_tip">Allowing lets %1$s run commands as %2$s. Only authorize apps you trust.</string>
+    <string name="grant_request_allow">Allow</string>
+    <string name="grant_request_deny">Deny</string>
+    <string name="grant_request_granted">Authorized %1$s</string>
+    <string name="grant_request_denied">Denied authorization to %1$s</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_profile_template">App Profile template</string>
     <string name="settings_profile_template_summary">Manage local and online template of App Profile.</string>

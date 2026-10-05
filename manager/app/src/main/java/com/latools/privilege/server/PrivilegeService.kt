@@ -43,6 +43,11 @@ class PrivilegeService : Service() {
                 runCatching { callback.onGrantResult(true) }
                 return
             }
+            // Do not let an app spam the user with prompts right after a rejection.
+            if (PendingGrantRequests.isCoolingDown(uid)) {
+                runCatching { callback.onGrantResult(false) }
+                return
+            }
             val (packageName, label) = PrivilegeManager.describeUid(uid)
             PendingGrantRequests.add(uid, packageName, label, callback)
             promptUser(packageName)
@@ -86,7 +91,6 @@ class PrivilegeService : Service() {
             startActivity(
                 Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    putExtra(EXTRA_GRANT_REQUEST, packageName)
                 }
             )
         }.onFailure { Log.w(TAG, "cannot prompt user for $packageName", it) }
@@ -96,7 +100,6 @@ class PrivilegeService : Service() {
         private const val TAG = "PrivilegeService"
 
         const val ACTION_BIND = "com.latools.privilege.action.PRIVILEGE_SERVICE"
-        const val EXTRA_GRANT_REQUEST = "grant_request_package"
 
         /** Backend name reported to clients when nothing is connected. */
         val DISCONNECTED: PrivilegeBackend = PrivilegeBackend.NONE

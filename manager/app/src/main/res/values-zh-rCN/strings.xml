@@ -24,7 +24,7 @@
     <string name="seccomp_status_strict">严格模式</string>
     <string name="seccomp_status_filter">过滤模式</string>
     <string name="seccomp_status_unknown">未知</string>
-    <string name="superuser">超级用户</string>
+    <string name="superuser">授权应用</string>
     <string name="granted_apps">授权应用</string>
     <string name="module_failed_to_enable">无法启用模块：%s</string>
     <string name="module_failed_to_disable">无法禁用模块：%s</string>
@@ -104,7 +104,21 @@
     <string name="force_stop_app">强制停止</string>
     <string name="restart_app">重新启动</string>
     <string name="failed_to_update_sepolicy">为 %s 更新 SELinux 策略失败</string>
-    <string name="su_not_allowed">无法授予 %s 超级用户权限</string>
+    <string name="su_not_allowed">无法授权 %s</string>
+
+    <!-- 授权请求弹窗：其他应用请求借用本中枢权限时显示 -->
+    <string name="grant_request_title">授权请求</string>
+    <string name="grant_request_row_package">包名</string>
+    <string name="grant_request_row_uid">UID</string>
+    <string name="grant_request_row_backend">权限来源</string>
+    <string name="grant_request_backend_none">未连接</string>
+    <string name="grant_request_backend_shizuku">Shizuku（ADB shell）</string>
+    <string name="grant_request_backend_dhizuku">Dhizuku（设备所有者）</string>
+    <string name="grant_request_tip">允许后，%1$s 将能以 %2$s 的身份执行命令。请仅授权你信任的应用。</string>
+    <string name="grant_request_allow">允许</string>
+    <string name="grant_request_deny">拒绝</string>
+    <string name="grant_request_granted">已授权 %1$s</string>
+    <string name="grant_request_denied">已拒绝 %1$s 的授权请求</string>
     <string name="module_changelog">更新日志</string>
     <string name="settings_profile_template">App Profile 模板</string>
     <string name="settings_profile_template_summary">管理本地和在线的 App Profile 模板</string>

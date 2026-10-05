@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.ui.component.bottombar.BottomBar
+import com.latools.privilege.ui.component.grantrequest.GrantRequestHost
 import com.latools.privilege.ui.component.bottombar.MainPagerState
 import com.latools.privilege.ui.component.bottombar.NavigationBadgeState
 import com.latools.privilege.ui.component.bottombar.SideRail
@@ -240,6 +241,9 @@ class MainActivity : ComponentActivity() {
 
                         UiMode.Miuix -> Scaffold { navDisplay() }
                     }
+                    // Surfaces authorization requests coming from other apps on top
+                    // of whichever page is currently shown.
+                    GrantRequestHost()
                     SideEffect { contentReady = true }
                 }
             }

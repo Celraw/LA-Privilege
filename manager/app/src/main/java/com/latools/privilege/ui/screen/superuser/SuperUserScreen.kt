@@ -3,6 +3,7 @@ package com.latools.privilege.ui.screen.superuser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11,6 +12,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.ui.component.SearchStatus
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
@@ -28,6 +30,21 @@ fun SuperUserPager(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
+
+    // Access can be granted from the authorization sheet while this list is
+    // already composed, so follow the hub's grant revision and reload on change.
+    val grantRevision by PrivilegeManager.grantRevision.collectAsStateWithLifecycle()
+    var seenGrantRevision by rememberSaveable { mutableIntStateOf(grantRevision) }
+    LaunchedEffect(grantRevision, isCurrentPage) {
+        if (grantRevision != seenGrantRevision) {
+            seenGrantRevision = grantRevision
+            if (isCurrentPage) {
+                viewModel.loadAppList(force = true)
+            } else {
+                viewModel.markNeedRefresh()
+            }
+        }
+    }
 
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage) {

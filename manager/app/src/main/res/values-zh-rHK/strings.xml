@@ -24,7 +24,7 @@
     <string name="seccomp_status_strict">嚴格模式</string>
     <string name="seccomp_status_filter">過濾模式</string>
     <string name="seccomp_status_unknown">未知</string>
-    <string name="superuser">超級使用者</string>
+    <string name="superuser">授權應用</string>
     <string name="sulog_log_files">日誌檔案</string>
     <string name="sulog_failed_to_load">無法載入日誌</string>
     <string name="sulog_disabled_title">尚未啟用日誌</string>
@@ -112,7 +112,21 @@
     <string name="force_stop_app">強制停止</string>
     <string name="restart_app">重新啟動</string>
     <string name="failed_to_update_sepolicy">無法為 %s 更新 SELinux 規則</string>
-    <string name="su_not_allowed">無法向 %s 授予超級使用者權限</string>
+    <string name="su_not_allowed">無法授權 %s</string>
+
+    <!-- 授權請求彈窗：其他應用程式請求借用本中樞權限時顯示 -->
+    <string name="grant_request_title">授權請求</string>
+    <string name="grant_request_row_package">套件名稱</string>
+    <string name="grant_request_row_uid">UID</string>
+    <string name="grant_request_row_backend">權限來源</string>
+    <string name="grant_request_backend_none">未連線</string>
+    <string name="grant_request_backend_shizuku">Shizuku（ADB shell）</string>
+    <string name="grant_request_backend_dhizuku">Dhizuku（裝置擁有者）</string>
+    <string name="grant_request_tip">允許後，%1$s 將能以 %2$s 的身分執行指令。請僅授權你信任的應用程式。</string>
+    <string name="grant_request_allow">允許</string>
+    <string name="grant_request_deny">拒絕</string>
+    <string name="grant_request_granted">已授權 %1$s</string>
+    <string name="grant_request_denied">已拒絕 %1$s 的授權請求</string>
     <string name="module_changelog">變更紀錄</string>
     <string name="settings_profile_template">App Profile 模板</string>
     <string name="settings_profile_template_summary">管理本地及線上 App Profile 模板</string>
