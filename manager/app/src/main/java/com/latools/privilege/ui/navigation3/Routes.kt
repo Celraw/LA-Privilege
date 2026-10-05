@@ -7,6 +7,8 @@ import com.latools.privilege.ui.screen.flash.FlashIt
 import com.latools.privilege.ui.screen.modulerepo.RepoModuleArg
 import com.latools.privilege.ui.util.FlashItSerializer
 import com.latools.privilege.ui.util.RepoModuleArgSerializer
+import com.latools.privilege.ui.util.TemplateInfoSerializer
+import com.latools.privilege.ui.viewmodel.TemplateViewModel
 import top.yukonga.miuix.kmp.nav.core.NavKey
 
 /**
@@ -43,6 +45,21 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize
     @Serializable
     data object ColorPalette : Route
+
+    @Parcelize
+    @Serializable
+    data object AppProfileTemplate : Route
+
+    @Parcelize
+    @Serializable
+    data class TemplateEditor(
+        @Serializable(with = TemplateInfoSerializer::class) val template: TemplateViewModel.TemplateInfo,
+        val readOnly: Boolean
+    ) : Route
+
+    @Parcelize
+    @Serializable
+    data class AppProfile(val uid: Int) : Route
 
     @Parcelize
     @Serializable

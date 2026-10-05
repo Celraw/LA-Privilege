@@ -45,6 +45,9 @@ object PrivilegeApi {
      */
     const val API_VERSION = 1
 
+    private val prefs: android.content.SharedPreferences
+        get() = privilegeApp.getSharedPreferences("privilege_api", Context.MODE_PRIVATE)
+
     private val status get() = PrivilegeManager.status.value
 
     // ---- backend status ----------------------------------------------------
@@ -54,6 +57,16 @@ object PrivilegeApi {
 
     /** Replaces the old "is the kernel module loaded" check. */
     val isManager: Boolean get() = status.connected
+
+    val isSafeMode: Boolean get() = false
+
+    val isLkmMode: Boolean get() = false
+
+    val isLkmBundled: Boolean get() = false
+
+    val isLateLoadMode: Boolean get() = false
+
+    val isPrBuild: Boolean get() = false
 
     val kernelUAPIVersion: Int get() = API_VERSION
 
@@ -115,8 +128,46 @@ object PrivilegeApi {
         privilegeApp.packageManager.getPackagesForUid(uid)?.firstOrNull()
     }.getOrNull()
 
+    // ---- feature toggles ---------------------------------------------------
+    //
+    // These used to poke kernel feature flags. They are kept because the
+    // settings UI drives them, but they now only persist a local preference.
+
+    fun isSuEnabled(): Boolean = prefs.getBoolean(KEY_SU_ENABLED, true)
+
+    fun setSuEnabled(enabled: Boolean): Boolean {
+        prefs.edit().putBoolean(KEY_SU_ENABLED, enabled).apply()
+        return true
+    }
+
+    fun isKernelUmountEnabled(): Boolean = prefs.getBoolean(KEY_KERNEL_UMOUNT, true)
+
+    fun setKernelUmountEnabled(enabled: Boolean): Boolean {
+        prefs.edit().putBoolean(KEY_KERNEL_UMOUNT, enabled).apply()
+        return true
+    }
+
+    fun isSelinuxHideEnabled(): Boolean = prefs.getBoolean(KEY_SELINUX_HIDE, false)
+
+    fun setSelinuxHideEnabled(enabled: Boolean): Int {
+        prefs.edit().putBoolean(KEY_SELINUX_HIDE, enabled).apply()
+        return 0
+    }
+
     private const val NON_ROOT_DEFAULT_PROFILE_KEY = "$"
     private const val NOBODY_UID = 9999
+
+    fun setDefaultUmountModules(umountModules: Boolean): Boolean {
+        prefs.edit().putBoolean(KEY_DEFAULT_UMOUNT, umountModules).apply()
+        return true
+    }
+
+    fun isDefaultUmountModules(): Boolean = prefs.getBoolean(KEY_DEFAULT_UMOUNT, true)
+
+    private const val KEY_SU_ENABLED = "su_enabled"
+    private const val KEY_KERNEL_UMOUNT = "kernel_umount"
+    private const val KEY_SELINUX_HIDE = "selinux_hide"
+    private const val KEY_DEFAULT_UMOUNT = "default_umount"
 
     private fun resolveUid(packageName: String): Int {
         if (packageName.isBlank()) return -1

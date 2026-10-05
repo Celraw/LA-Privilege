@@ -139,8 +139,14 @@ class PrivilegeService : Service() {
      */
     private fun promptUser(label: String) {
         if (startOverlayThroughPrivilege()) return
-        if (startOverlayDirectly()) return
+
+        // No backend yet, so the shell identity cannot start it for us. Surface
+        // the request now instead of after the plain start below: that one is
+        // silently dropped while we are in the background, and returning early
+        // on it would leave the request invisible.
         GrantRequestNotifier.notify(this, label)
+
+        startOverlayDirectly()
     }
 
     /**

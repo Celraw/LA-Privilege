@@ -108,12 +108,21 @@
         </activity>
 
         <!-- Half-screen authorization sheet drawn on top of the requesting app.
-             Only ever launched once the overlay permission has been granted. -->
+
+             It must be exported for the prompt to appear at all: the app is in
+             the background while another app asks for privilege, and the only
+             identity allowed to start an activity then is the privileged one.
+             INTERACT_ACROSS_USERS_FULL is held by the ADB shell (and the device
+             owner), so the shell-side `am start` works while every ordinary app
+             is still refused - exactly how Shizuku declares its own
+             permission prompt. Our own process is the same uid, so it needs no
+             permission to start it either. -->
         <activity
             android:name=".ui.grantrequest.GrantRequestActivity"
             android:excludeFromRecents="true"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleInstance"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:taskAffinity=""
             android:theme="@style/Theme.Privilege.Overlay" />
 

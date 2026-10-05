@@ -74,6 +74,7 @@ import com.latools.privilege.ui.navigation3.Navigator
 import com.latools.privilege.ui.navigation3.Route
 import com.latools.privilege.ui.navigation3.rememberNavigator
 import com.latools.privilege.ui.screen.about.AboutScreen
+import com.latools.privilege.ui.screen.appprofile.AppProfileScreen
 import com.latools.privilege.ui.screen.colorpalette.ColorPaletteScreen
 import com.latools.privilege.ui.screen.executemoduleaction.ExecuteModuleActionScreen
 import com.latools.privilege.ui.screen.flash.FlashScreen
@@ -84,6 +85,8 @@ import com.latools.privilege.ui.screen.modulerepo.ModuleRepoDetailScreen
 import com.latools.privilege.ui.screen.modulerepo.ModuleRepoScreen
 import com.latools.privilege.ui.screen.settings.SettingPager
 import com.latools.privilege.ui.screen.superuser.SuperUserPager
+import com.latools.privilege.ui.screen.template.AppProfileTemplateScreen
+import com.latools.privilege.ui.screen.templateeditor.TemplateEditorScreen
 import com.latools.privilege.ui.theme.PrivilegeTheme
 import com.latools.privilege.ui.theme.LocalColorMode
 import com.latools.privilege.ui.theme.LocalEnableBlur
@@ -195,11 +198,24 @@ class MainActivity : ComponentActivity() {
                             backStack = navigator.backStack,
                             effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
                             onBack = {
-                                navigator.pop()
+                                when (val top = navigator.current()) {
+                                    is Route.TemplateEditor -> {
+                                        if (!top.readOnly) {
+                                            navigator.setResult("template_edit", true)
+                                        } else {
+                                            navigator.pop()
+                                        }
+                                    }
+
+                                    else -> navigator.pop()
+                                }
                             }) {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
+                            entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }
+                            entry<Route.TemplateEditor>(swipeDismiss = swipeDismiss) { key -> TemplateEditorScreen(key.template, key.readOnly) }
+                            entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> AppProfileScreen(key.uid) }
                             entry<Route.ModuleRepo>(swipeDismiss = swipeDismiss) { ModuleRepoScreen() }
                             entry<Route.ModuleRepoDetail>(swipeDismiss = swipeDismiss) { key -> ModuleRepoDetailScreen(key.module) }
                             entry<Route.Install>(swipeDismiss = swipeDismiss) { InstallScreen() }

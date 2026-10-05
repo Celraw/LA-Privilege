@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the per-app grant dialog that replaced the removed profile page. -->
-<resources>
-    <string name="superuser_grant_title">Grant privilege</string>
-    <string name="superuser_grant_shizuku">Shizuku (ADB shell identity)</string>
-    <string name="superuser_grant_dhizuku">Dhizuku (device owner)</string>
-    <string name="superuser_grant_not_declared">This app does not declare the matching API permission.</string>
-</resources>
