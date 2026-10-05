@@ -160,6 +160,10 @@
     <string name="adb_pairing_searching">Searching for the pairing service</string>
     <string name="adb_pairing_service_found">Pairing service found</string>
     <string name="adb_pairing_working">Pairing\u2026</string>
+
+    <!-- Activating the shell layer over wireless debugging, with no computer. -->
+    <string name="activation_wireless_pair">Pair over wireless debugging</string>
+    <string name="activation_wireless_activate">Activate over wireless debugging</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_profile_template">App Profile template</string>
     <string name="settings_profile_template_summary">Manage local and online template of App Profile.</string>

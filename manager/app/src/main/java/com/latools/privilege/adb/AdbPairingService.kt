@@ -143,7 +143,7 @@ class AdbPairingService : Service() {
             val host = "127.0.0.1"
 
             val key = try {
-                AdbKey(PreferenceAdbKeyStore(getSharedPreferences("latools_adb_key", Context.MODE_PRIVATE)), "shizuku")
+                AdbKey(PreferenceAdbKeyStore(getSharedPreferences("latools_adb_key", Context.MODE_PRIVATE)), "latools_privilege")
             } catch (e: Throwable) {
                 e.printStackTrace()
                 return@launch

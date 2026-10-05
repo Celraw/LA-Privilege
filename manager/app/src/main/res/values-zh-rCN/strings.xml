@@ -145,6 +145,10 @@
     <string name="adb_pairing_searching">正在搜索配对服务</string>
     <string name="adb_pairing_service_found">已找到配对服务</string>
     <string name="adb_pairing_working">正在配对…</string>
+
+    <!-- 通过无线调试激活 shell 层，无需电脑 -->
+    <string name="activation_wireless_pair">无线调试配对</string>
+    <string name="activation_wireless_activate">通过无线调试激活</string>
     <string name="module_changelog">更新日志</string>
     <string name="settings_profile_template">App Profile 模板</string>
     <string name="settings_profile_template_summary">管理本地和在线的 App Profile 模板</string>

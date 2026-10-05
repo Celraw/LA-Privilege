@@ -78,6 +78,21 @@ internal fun ActivationScreenMaterial(
                         )
                     },
                     {
+                        // Raise the same layer over wireless debugging, no cable.
+                        SegmentedListItem(
+                            onClick = state.activateWireless,
+                            leadingContent = { Icon(Icons.Filled.Badge, null) },
+                            headlineContent = {
+                                Text(
+                                    stringResource(
+                                        if (state.wirelessPaired) R.string.activation_wireless_activate
+                                        else R.string.activation_wireless_pair
+                                    )
+                                )
+                            },
+                        )
+                    },
+                    {
                         SegmentedListItem(
                             onClick = {
                                 if (state.isDeviceOwner) state.deactivateOwner() else state.activateOwner()

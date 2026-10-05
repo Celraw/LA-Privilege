@@ -129,6 +129,18 @@ internal fun ActivationScreenMiuix(
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                             onClick = state.toggleShizuku,
                         )
+                        // Raise the same layer over wireless debugging, no cable.
+                        TextButton(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            text = stringResource(
+                                if (state.wirelessPaired) R.string.activation_wireless_activate
+                                else R.string.activation_wireless_pair
+                            ),
+                            enabled = !state.busy,
+                            onClick = state.activateWireless,
+                        )
                     }
 
                     // ---- Dhizuku layer ----

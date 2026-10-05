@@ -145,6 +145,13 @@
             android:name=".privilege.PrivilegeKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Runs the wireless-debugging pairing handshake in the foreground. -->
+        <service
+            android:name=".adb.AdbPairingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
     </application>
 
 </manifest>
