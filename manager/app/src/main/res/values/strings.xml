@@ -134,6 +134,13 @@
     <string name="grant_request_deny">Deny</string>
     <string name="grant_request_granted">Authorized %1$s</string>
     <string name="grant_request_denied">Denied authorization to %1$s</string>
+    <string name="grant_request_channel">Authorization requests</string>
+    <string name="grant_request_channel_desc">Alerts raised when an app asks to borrow privilege</string>
+    <string name="grant_request_notification">%1$s is asking for authorization</string>
+    <string name="keep_alive_channel">Privilege hub</string>
+    <string name="keep_alive_channel_desc">Keeps the hub able to receive authorization requests</string>
+    <string name="keep_alive_title">Privilege hub is active</string>
+    <string name="keep_alive_text">Listening for authorization requests</string>
     <string name="module_changelog">Changelog</string>
     <string name="settings_profile_template">App Profile template</string>
     <string name="settings_profile_template_summary">Manage local and online template of App Profile.</string>

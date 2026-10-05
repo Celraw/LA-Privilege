@@ -119,6 +119,13 @@
     <string name="grant_request_deny">拒绝</string>
     <string name="grant_request_granted">已授权 %1$s</string>
     <string name="grant_request_denied">已拒绝 %1$s 的授权请求</string>
+    <string name="grant_request_channel">授权请求</string>
+    <string name="grant_request_channel_desc">应用请求借用权限时提醒</string>
+    <string name="grant_request_notification">%1$s 正在请求授权</string>
+    <string name="keep_alive_channel">权限中枢</string>
+    <string name="keep_alive_channel_desc">保持中枢可以接收授权请求</string>
+    <string name="keep_alive_title">权限中枢运行中</string>
+    <string name="keep_alive_text">正在等待授权请求</string>
     <string name="module_changelog">更新日志</string>
     <string name="settings_profile_template">App Profile 模板</string>
     <string name="settings_profile_template_summary">管理本地和在线的 App Profile 模板</string>

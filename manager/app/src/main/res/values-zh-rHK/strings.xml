@@ -127,6 +127,13 @@
     <string name="grant_request_deny">拒絕</string>
     <string name="grant_request_granted">已授權 %1$s</string>
     <string name="grant_request_denied">已拒絕 %1$s 的授權請求</string>
+    <string name="grant_request_channel">授權請求</string>
+    <string name="grant_request_channel_desc">應用程式請求借用權限時提醒</string>
+    <string name="grant_request_notification">%1$s 正在請求授權</string>
+    <string name="keep_alive_channel">權限中樞</string>
+    <string name="keep_alive_channel_desc">保持中樞可以接收授權請求</string>
+    <string name="keep_alive_title">權限中樞運作中</string>
+    <string name="keep_alive_text">正在等待授權請求</string>
     <string name="module_changelog">變更紀錄</string>
     <string name="settings_profile_template">App Profile 模板</string>
     <string name="settings_profile_template_summary">管理本地及線上 App Profile 模板</string>

@@ -1,5 +1,6 @@
 package com.latools.privilege.ui.component.grantrequest
 
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -13,9 +14,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.latools.privilege.R
+import com.latools.privilege.grant.PendingGrant
 import com.latools.privilege.grant.PendingGrantRequests
 import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.privilege.PrivilegeManager
+import com.latools.privilege.server.GrantRequestNotifier
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
 
@@ -23,9 +26,9 @@ import com.latools.privilege.ui.UiMode
  * Surfaces authorization requests coming from other applications.
  *
  * Mounted once above the navigation host, so a request can appear whatever page
- * the user happens to be on. Requests are handled one at a time: the decision is
- * pushed back through [PendingGrantRequests.resolve], which is what finally
- * completes the `requestGrant` callback the client is blocked on.
+ * the user happens to be on. When the hub is in the background the request is
+ * raised by `GrantRequestActivity` instead, which draws the same sheet on top
+ * of the requesting app.
  */
 @Composable
 fun GrantRequestHost() {
@@ -36,21 +39,10 @@ fun GrantRequestHost() {
 
     var submitting by remember(request.uid) { mutableStateOf(false) }
 
-    val grantedMessage = stringResource(R.string.grant_request_granted, request.label)
-    val deniedMessage = stringResource(R.string.grant_request_denied, request.label)
-
     val onDecision: (Boolean) -> Unit = { granted ->
         if (!submitting) {
             submitting = true
-            if (granted) {
-                PrivilegeManager.grantApp(request.uid, request.packageName, request.label)
-            }
-            PendingGrantRequests.resolve(request.uid, granted)
-            Toast.makeText(
-                context,
-                if (granted) grantedMessage else deniedMessage,
-                Toast.LENGTH_SHORT,
-            ).show()
+            resolveGrantRequest(context, request, granted)
             submitting = false
         }
     }
@@ -59,6 +51,28 @@ fun GrantRequestHost() {
         UiMode.Miuix -> MiuixGrantRequestSheet(request, appInfo, submitting, onDecision)
         UiMode.Material -> MaterialGrantRequestSheet(request, appInfo, submitting, onDecision)
     }
+}
+
+/**
+ * Apply the user's answer and hand it back to the client that is waiting on it.
+ *
+ * Shared by the in-app host and the translucent overlay activity so both paths
+ * book-keep identically.
+ */
+internal fun resolveGrantRequest(context: Context, request: PendingGrant, granted: Boolean) {
+    if (granted) {
+        PrivilegeManager.grantApp(request.uid, request.packageName, request.label)
+    }
+    PendingGrantRequests.resolve(request.uid, granted)
+    GrantRequestNotifier.cancel(context)
+    Toast.makeText(
+        context,
+        context.getString(
+            if (granted) R.string.grant_request_granted else R.string.grant_request_denied,
+            request.label,
+        ),
+        Toast.LENGTH_SHORT,
+    ).show()
 }
 
 /** Human readable name of the backend the granted privilege would come from. */

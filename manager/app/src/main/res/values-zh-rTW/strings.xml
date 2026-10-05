@@ -155,6 +155,13 @@
     <string name="grant_request_deny">拒絕</string>
     <string name="grant_request_granted">已授權 %1$s</string>
     <string name="grant_request_denied">已拒絕 %1$s 的授權請求</string>
+    <string name="grant_request_channel">授權請求</string>
+    <string name="grant_request_channel_desc">應用程式請求借用權限時提醒</string>
+    <string name="grant_request_notification">%1$s 正在請求授權</string>
+    <string name="keep_alive_channel">權限中樞</string>
+    <string name="keep_alive_channel_desc">保持中樞可以接收授權請求</string>
+    <string name="keep_alive_title">權限中樞運作中</string>
+    <string name="keep_alive_text">正在等待授權請求</string>
     <string name="log_saved">已儲存運作日誌</string>
     <string name="processing">處理中…</string>
     <string name="refresh_pulling">下拉刷新</string>

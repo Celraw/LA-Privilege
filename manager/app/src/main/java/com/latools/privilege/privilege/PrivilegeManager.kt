@@ -34,6 +34,7 @@ object PrivilegeManager {
     private var appContext: Context? = null
     private var shizukuBackend: ShizukuBackend? = null
     private var dhizukuBackend: DhizukuBackend? = null
+    private var keepAliveRunning = false
 
     lateinit var grants: GrantStore
         private set
@@ -107,7 +108,27 @@ object PrivilegeManager {
             lastError = shizuku.lastError ?: dhizuku.lastError,
         )
         _status.value = status
+        syncKeepAlive(status.connected)
         return status
+    }
+
+    /**
+     * Keep the process out of the OEM freezer while a backend is usable.
+     *
+     * MIUI and friends freeze backgrounded apps, and a frozen process cannot
+     * answer the exported privilege service: a request from another app would
+     * bind "successfully" and then never arrive. A foreground service is the
+     * supported way to stay exempt.
+     */
+    private fun syncKeepAlive(connected: Boolean) {
+        val context = appContext ?: return
+        if (connected == keepAliveRunning) return
+        keepAliveRunning = connected
+        if (connected) {
+            PrivilegeKeepAliveService.start(context)
+        } else {
+            PrivilegeKeepAliveService.stop(context)
+        }
     }
 
     /** Switch the preferred backend and persist the choice. */

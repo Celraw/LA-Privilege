@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- A background app may not start activities, so the authorization prompt
+         is raised through a full-screen intent notification, which is the
+         supported mechanism for surfacing UI from the background. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
     <!-- The hub lists installed apps so the user can authorise them. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -76,6 +81,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Half-screen authorization sheet drawn on top of the requesting app.
+             Only ever launched once the overlay permission has been granted. -->
+        <activity
+            android:name=".ui.grantrequest.GrantRequestActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Privilege.Overlay" />
+
         <!-- Shizuku hands us its binder through this content provider. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -121,6 +136,13 @@
 
         <service
             android:name=".ui.util.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Keeps the hub process out of the OEM freezer while a backend is
+             active, so other apps' authorization requests can still reach us. -->
+        <service
+            android:name=".privilege.PrivilegeKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
     </application>
