@@ -114,6 +114,8 @@
     <string name="grant_request_channel">Authorization requests</string>
     <string name="grant_request_channel_desc">Alerts raised when an app asks to borrow privilege</string>
     <string name="grant_request_notification">%1$s is asking for authorization</string>
+    <string name="block_application">Block application</string>
+    <string name="block_application_summary">Reject future permission requests without showing a prompt. Turning off a permission above only revokes it and allows the app to ask again.</string>
     <string name="keep_alive_channel">Privilege hub</string>
     <string name="keep_alive_channel_desc">Keeps the hub able to receive authorization requests</string>
     <string name="keep_alive_title">Privilege hub is active</string>

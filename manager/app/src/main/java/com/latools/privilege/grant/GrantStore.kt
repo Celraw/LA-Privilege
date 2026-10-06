@@ -6,6 +6,7 @@ import android.os.Build
 import com.latools.privilege.privilege.PrivilegeBackend
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 
 /** One app that is allowed to borrow this module's privilege. */
 data class GrantRecord(
@@ -14,6 +15,8 @@ data class GrantRecord(
     val label: String,
     val grantedAt: Long,
     val lastUsedAt: Long = 0L,
+    /** SHA-256 of the package signing certificate at the time of approval. */
+    val signerSha256: String = "",
     /**
      * The backends this app may borrow.
      *
@@ -21,6 +24,8 @@ data class GrantRecord(
      * declares one of them can only ever hold that one.
      */
     val backends: Set<PrivilegeBackend> = emptySet(),
+    /** Explicit user block; unlike revocation, this suppresses future prompts. */
+    val blocked: Boolean = false,
 )
 
 /**
@@ -41,14 +46,17 @@ class GrantStore(private val context: Context) {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
                 val obj = array.optJSONObject(index) ?: return@mapNotNull null
-                GrantRecord(
+                val record = GrantRecord(
                     uid = obj.optInt("uid", -1),
                     packageName = obj.optString("packageName"),
                     label = obj.optString("label"),
                     grantedAt = obj.optLong("grantedAt", 0L),
                     lastUsedAt = obj.optLong("lastUsedAt", 0L),
+                    signerSha256 = obj.optString("signerSha256"),
                     backends = readBackends(obj),
+                    blocked = obj.optBoolean("blocked", false),
                 )
+                record.takeIf(::isCurrentIdentity)
             }
         }.getOrDefault(emptyList())
     }
@@ -61,6 +69,8 @@ class GrantStore(private val context: Context) {
     /** Any backend at all — used by the list to flag an app as authorised. */
     fun isGranted(uid: Int): Boolean = all().any { it.uid == uid && it.backends.isNotEmpty() }
 
+    fun isBlocked(uid: Int): Boolean = all().any { it.uid == uid && it.blocked }
+
     /**
      * Grants [backend] to [uid] while keeping whatever it already held, so
      * enabling Shizuku never silently revokes Dhizuku.
@@ -71,8 +81,10 @@ class GrantStore(private val context: Context) {
         label: String,
         backend: PrivilegeBackend,
         now: Long = System.currentTimeMillis(),
-    ) {
+    ): Boolean {
         val existing = find(uid)
+        val signerSha256 = signingCertificateSha256(packageName)
+            ?: return false
         val records = all().filterNot { it.uid == uid }.toMutableList()
         records += GrantRecord(
             uid = uid,
@@ -80,9 +92,12 @@ class GrantStore(private val context: Context) {
             label = label.ifBlank { existing?.label.orEmpty() },
             grantedAt = existing?.grantedAt ?: now,
             lastUsedAt = existing?.lastUsedAt ?: 0L,
+            signerSha256 = signerSha256,
             backends = (existing?.backends ?: emptySet()) + backend,
+            blocked = false,
         )
         persist(records)
+        return true
     }
 
     /** Revokes [backend]; the record disappears once it holds no backend. */
@@ -90,10 +105,35 @@ class GrantStore(private val context: Context) {
         val existing = find(uid) ?: return
         val remaining = existing.backends - backend
         val records = all().filterNot { it.uid == uid }.toMutableList()
-        if (remaining.isNotEmpty()) {
+        if (remaining.isNotEmpty() || existing.blocked) {
             records += existing.copy(backends = remaining)
         }
         persist(records)
+    }
+
+    fun setBlocked(
+        uid: Int,
+        packageName: String,
+        label: String,
+        blocked: Boolean,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val existing = find(uid)
+        val signerSha256 = signingCertificateSha256(packageName) ?: return false
+        val records = all().filterNot { it.uid == uid }.toMutableList()
+        val updated = GrantRecord(
+            uid = uid,
+            packageName = packageName,
+            label = label,
+            grantedAt = existing?.grantedAt ?: now,
+            lastUsedAt = existing?.lastUsedAt ?: 0L,
+            signerSha256 = signerSha256,
+            backends = if (blocked) emptySet() else existing?.backends.orEmpty(),
+            blocked = blocked,
+        )
+        if (updated.backends.isNotEmpty() || updated.blocked) records += updated
+        persist(records)
+        return true
     }
 
     /** Drops the record entirely. */
@@ -149,6 +189,8 @@ class GrantStore(private val context: Context) {
                     put("label", record.label)
                     put("grantedAt", record.grantedAt)
                     put("lastUsedAt", record.lastUsedAt)
+                    put("signerSha256", record.signerSha256)
+                    put("blocked", record.blocked)
                     put(
                         "backends",
                         JSONArray().apply { record.backends.forEach { put(it.id) } },
@@ -158,6 +200,38 @@ class GrantStore(private val context: Context) {
         }
         prefs.edit().putString(KEY_GRANTS, array.toString()).apply()
     }
+
+    /** Reject restored, stale or UID-reused grants before they reach a caller. */
+    private fun isCurrentIdentity(record: GrantRecord): Boolean {
+        if (record.uid < 0 || record.packageName.isBlank() || record.signerSha256.isBlank()) return false
+        val info = runCatching { context.packageManager.getApplicationInfo(record.packageName, 0) }
+            .getOrNull() ?: return false
+        if (info.uid != record.uid) return false
+        return signingCertificateSha256(record.packageName) == record.signerSha256
+    }
+
+    private fun signingCertificateSha256(packageName: String): String? = runCatching {
+        val pm = context.packageManager
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        }
+        val signatures = packageInfo.signingInfo?.apkContentsSigners.orEmpty()
+        if (signatures.isEmpty()) return@runCatching null
+        signatures
+            .map { signature ->
+                MessageDigest.getInstance("SHA-256")
+                    .digest(signature.toByteArray())
+                    .joinToString("") { byte -> "%02x".format(byte) }
+            }
+            .sorted()
+            .joinToString(":")
+    }.getOrNull()
 
     private companion object {
         const val PREFS = "latools_privilege_grants"

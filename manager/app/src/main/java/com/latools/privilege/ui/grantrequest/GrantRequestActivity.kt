@@ -1,5 +1,7 @@
 package com.latools.privilege.ui.grantrequest
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,12 +42,43 @@ class GrantRequestActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action != ACTION_REQUEST_PERMISSION) {
+            finish()
+            return
+        }
+        val requestedUid = intent.getIntExtra(EXTRA_REQUEST_UID, -1)
+        val launchToken = intent.getStringExtra(EXTRA_LAUNCH_TOKEN)
+        if (requestedUid < 0 || launchToken.isNullOrBlank()) {
+            finish()
+            return
+        }
         setContent {
             GrantRequestOverlay(
+                requestedUid = requestedUid,
+                launchToken = launchToken,
                 onShown = { shownUid = it },
                 onFinished = { finish() },
             )
         }
+    }
+
+    companion object {
+        const val ACTION_REQUEST_PERMISSION =
+            "com.latools.privilege.action.REQUEST_PERMISSION"
+        const val EXTRA_REQUEST_UID = "com.latools.privilege.extra.REQUEST_UID"
+        const val EXTRA_LAUNCH_TOKEN = "com.latools.privilege.extra.LAUNCH_TOKEN"
+
+        fun createIntent(context: Context, uid: Int, launchToken: String): Intent =
+            Intent(context, GrantRequestActivity::class.java).apply {
+                action = ACTION_REQUEST_PERMISSION
+                putExtra(EXTRA_REQUEST_UID, uid)
+                putExtra(EXTRA_LAUNCH_TOKEN, launchToken)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_NO_USER_ACTION,
+                )
+            }
     }
 
     override fun onDestroy() {
@@ -59,9 +92,16 @@ class GrantRequestActivity : ComponentActivity() {
 }
 
 @Composable
-private fun GrantRequestOverlay(onShown: (Int) -> Unit, onFinished: () -> Unit) {
+private fun GrantRequestOverlay(
+    requestedUid: Int,
+    launchToken: String,
+    onShown: (Int) -> Unit,
+    onFinished: () -> Unit,
+) {
     val requests by PendingGrantRequests.requests.collectAsStateWithLifecycle()
-    val request = requests.firstOrNull()
+    val request = requests.firstOrNull {
+        it.uid == requestedUid && it.launchToken == launchToken
+    }
 
     // Nothing left to ask: drop the overlay instead of showing an empty sheet.
     LaunchedEffect(request) {

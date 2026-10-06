@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+import rikka.shizuku.server.ConfigManager
 
 /**
  * The heart of the module: it owns both privilege backends, decides which one
@@ -24,7 +26,7 @@ import kotlinx.coroutines.withContext
 object PrivilegeManager {
 
     /** Bump when the exported AIDL contract changes. */
-    const val API_VERSION = 1
+    const val API_VERSION = 2
 
     const val REQUEST_CODE_SHIZUKU = 4201
     const val REQUEST_CODE_DHIZUKU = 4202
@@ -182,12 +184,17 @@ object PrivilegeManager {
     /** Execute a command with the active backend (blocking). */
     fun exec(command: String): ShellResult {
         refresh()
-        return when (val active = _status.value.activeBackend) {
+        return exec(command, _status.value.activeBackend)
+    }
+
+    /** Execute with exactly [backend]; never fall through to a different identity. */
+    fun exec(command: String, backend: PrivilegeBackend): ShellResult {
+        return when (backend) {
             PrivilegeBackend.SHIZUKU -> shizukuBackend?.exec(command)
                 ?: ShellResult.failure("Shizuku 后端未初始化")
 
-            PrivilegeBackend.DHIZUKU -> dhizukuBackend?.exec(command)
-                ?: ShellResult.failure("Dhizuku 后端未初始化")
+            PrivilegeBackend.DHIZUKU -> dhizukuBackend?.takeIf { it.granted }?.exec(command)
+                ?: ShellResult.failure("尚未获得 Dhizuku 授权")
 
             PrivilegeBackend.NONE -> ShellResult.failure(
                 when {
@@ -278,27 +285,117 @@ object PrivilegeManager {
 
     fun grantedApps(): List<GrantRecord> = if (::grants.isInitialized) grants.all() else emptyList()
 
+    /** Count real backend grants, not merely rows cached in [GrantStore]. */
+    fun grantedAppCount(): Int {
+        val context = appContext ?: return 0
+        val packages = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getInstalledPackages(
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            }
+        }.getOrDefault(emptyList())
+        return packages.asSequence()
+            .filter { it.packageName != context.packageName }
+            .filter { PrivilegeBackend.declaredBy(it.requestedPermissions?.toList()).isNotEmpty() }
+            .mapNotNull { it.applicationInfo?.uid }
+            .distinct()
+            .count(::isGrantedFor)
+    }
+
     /** True when [uid] may borrow [backend]. */
-    fun isGrantedFor(uid: Int, backend: PrivilegeBackend): Boolean =
-        if (::grants.isInitialized) grants.isGranted(uid, backend) else false
+    fun isGrantedFor(uid: Int, backend: PrivilegeBackend): Boolean {
+        if (!::grants.isInitialized) return false
+        if (backend == PrivilegeBackend.SHIZUKU && runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+            return runCatching {
+                Shizuku.getFlagsForUid(uid, ConfigManager.MASK_PERMISSION) and
+                    ConfigManager.FLAG_ALLOWED != 0
+            }.getOrElse {
+                Log.w(TAG, "Cannot read Shizuku permission flags for uid $uid", it)
+                grants.isGranted(uid, backend)
+            }
+        }
+        return grants.isGranted(uid, backend)
+    }
 
-    /** True when [uid] may borrow anything at all. */
+    /** True when [uid]'s current package identity may borrow anything at all. */
     fun isGrantedFor(uid: Int): Boolean =
-        if (::grants.isInitialized) grants.isGranted(uid) else false
+        isGrantedFor(uid, PrivilegeBackend.SHIZUKU) ||
+            isGrantedFor(uid, PrivilegeBackend.DHIZUKU)
 
-    fun grantApp(uid: Int, packageName: String, label: String, backend: PrivilegeBackend) {
-        grants.grant(uid, packageName, label, backend)
-        _grantRevision.value++
+    fun isBlocked(uid: Int): Boolean {
+        if (!::grants.isInitialized) return false
+        val shizukuBlocked = if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+            runCatching {
+                Shizuku.getFlagsForUid(uid, ConfigManager.MASK_PERMISSION) and
+                    ConfigManager.FLAG_DENIED != 0
+            }.getOrDefault(false)
+        } else false
+        return shizukuBlocked || grants.isBlocked(uid)
+    }
+
+    fun grantApp(uid: Int, packageName: String, label: String, backend: PrivilegeBackend): Boolean {
+        if (backend == PrivilegeBackend.SHIZUKU) {
+            val updated = runCatching {
+                check(Shizuku.pingBinder()) { "Shizuku server is not connected" }
+                Shizuku.updateFlagsForUid(
+                    uid,
+                    ConfigManager.MASK_PERMISSION,
+                    ConfigManager.FLAG_ALLOWED,
+                )
+                true
+            }.getOrElse {
+                Log.w(TAG, "Cannot grant real Shizuku permission for uid $uid", it)
+                false
+            }
+            if (!updated) return false
+        }
+        val granted = grants.grant(uid, packageName, label, backend)
+        if (granted) _grantRevision.value++
+        return granted
     }
 
     fun revokeApp(uid: Int, backend: PrivilegeBackend) {
+        if (backend == PrivilegeBackend.SHIZUKU) {
+            runCatching {
+                if (Shizuku.pingBinder()) {
+                    Shizuku.updateFlagsForUid(
+                        uid,
+                        ConfigManager.MASK_PERMISSION,
+                        0,
+                    )
+                }
+            }.onFailure { Log.w(TAG, "Cannot revoke real Shizuku permission for uid $uid", it) }
+        }
         grants.revoke(uid, backend)
         _grantRevision.value++
     }
 
-    fun revokeAllFor(uid: Int) {
-        grants.revokeAll(uid)
+    fun setBlocked(uid: Int, packageName: String, label: String, blocked: Boolean): Boolean {
+        val local = grants.setBlocked(uid, packageName, label, blocked)
+        if (!local) return false
+        runCatching {
+            if (Shizuku.pingBinder()) {
+                Shizuku.updateFlagsForUid(
+                    uid,
+                    ConfigManager.MASK_PERMISSION,
+                    if (blocked) ConfigManager.FLAG_DENIED else 0,
+                )
+            }
+        }.onFailure {
+            Log.w(TAG, "Cannot update Shizuku block state for uid $uid", it)
+            return false
+        }
         _grantRevision.value++
+        return true
+    }
+
+    fun revokeAllFor(uid: Int) {
+        revokeApp(uid, PrivilegeBackend.SHIZUKU)
+        revokeApp(uid, PrivilegeBackend.DHIZUKU)
     }
 
     fun touchApp(uid: Int) {

@@ -3,6 +3,7 @@
 // whichever backend (Shizuku / Dhizuku) the user selected.
 package com.latools.privilege;
 
+import android.content.Intent;
 import com.latools.privilege.IPrivilegeCallback;
 
 interface IPrivilegeService {
@@ -26,4 +27,10 @@ interface IPrivilegeService {
 
     /** Run a command and report the result through the callback. */
     void execAsync(String command, IPrivilegeCallback callback);
+
+    /**
+     * API v2: Intent the foreground client starts immediately after
+     * requestGrant(). Kept last so v1 Binder transaction numbers stay stable.
+     */
+    Intent getGrantIntent();
 }

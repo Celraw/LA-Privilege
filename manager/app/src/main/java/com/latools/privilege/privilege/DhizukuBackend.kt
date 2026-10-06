@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.rosan.dhizuku.api.Dhizuku
 import com.rosan.dhizuku.api.DhizukuRequestPermissionListener
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /**
@@ -73,14 +74,26 @@ class DhizukuBackend(private val context: Context) {
 
         return runCatching {
             val process = Dhizuku.newProcess(arrayOf(SHELL, "-c", command), null, null)
-            val stdout = process.inputStream.bufferedReader().use { it.readText() }
-            val stderr = process.errorStream.bufferedReader().use { it.readText() }
+            // Drain both pipes concurrently. Reading either stream to EOF first
+            // can deadlock when the child fills the other pipe's buffer.
+            val stdout = CompletableFuture.supplyAsync {
+                process.inputStream.bufferedReader().use { it.readText() }
+            }
+            val stderr = CompletableFuture.supplyAsync {
+                process.errorStream.bufferedReader().use { it.readText() }
+            }
 
             if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
+                stdout.cancel(true)
+                stderr.cancel(true)
                 return@runCatching ShellResult.failure("Dhizuku 命令执行超时")
             }
-            ShellResult(process.exitValue(), stdout.lines(), stderr.lines())
+            ShellResult(
+                process.exitValue(),
+                stdout.get(STREAM_TIMEOUT_SECONDS, TimeUnit.SECONDS).toOutputLines(),
+                stderr.get(STREAM_TIMEOUT_SECONDS, TimeUnit.SECONDS).toOutputLines(),
+            )
         }.getOrElse {
             Log.w(TAG, "exec failed: $command", it)
             ShellResult.failure(it.message ?: "Dhizuku 执行失败")
@@ -91,5 +104,8 @@ class DhizukuBackend(private val context: Context) {
         const val TAG = "DhizukuBackend"
         const val SHELL = "sh"
         const val TIMEOUT_SECONDS = 60L
+        const val STREAM_TIMEOUT_SECONDS = 5L
+
+        fun String.toOutputLines(): List<String> = if (isEmpty()) emptyList() else lines()
     }
 }

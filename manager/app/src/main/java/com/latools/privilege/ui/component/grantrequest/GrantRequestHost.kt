@@ -59,19 +59,19 @@ fun GrantRequestHost() {
  * book-keep identically.
  */
 internal fun resolveGrantRequest(context: Context, request: PendingGrant, granted: Boolean) {
-    if (granted) {
+    val persisted = if (granted) {
         // Grant exactly the backends the app declared - an app that only asks
         // for one of them never ends up holding the other.
-        request.backends.forEach { backend ->
+        request.backends.all { backend ->
             PrivilegeManager.grantApp(request.uid, request.packageName, request.label, backend)
         }
-    }
-    PendingGrantRequests.resolve(request.uid, granted)
+    } else false
+    PendingGrantRequests.resolve(request.uid, persisted)
     GrantRequestNotifier.cancel(context)
     Toast.makeText(
         context,
         context.getString(
-            if (granted) R.string.grant_request_granted else R.string.grant_request_denied,
+            if (persisted) R.string.grant_request_granted else R.string.grant_request_denied,
             request.label,
         ),
         Toast.LENGTH_SHORT,

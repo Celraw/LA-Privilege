@@ -236,6 +236,29 @@ private fun AppProfileInner(
         Column(
             modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
         ) {
+            if (!isSpecialApp) {
+                SegmentedColumn(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    content = listOf {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.Security,
+                            title = stringResource(R.string.block_application),
+                            summary = stringResource(R.string.block_application_summary),
+                            checked = profile.blocked,
+                            onCheckedChange = { blocked ->
+                                onProfileChange(
+                                    profile.copy(
+                                        blocked = blocked,
+                                        allowSu = if (blocked) false else profile.allowSu,
+                                        allowShizuku = if (blocked) false else profile.allowShizuku,
+                                        allowDhizuku = if (blocked) false else profile.allowDhizuku,
+                                    )
+                                )
+                            },
+                        )
+                    },
+                )
+            }
             if (isUidGroup) {
                     val appItems = affectedApps.map<SuperUserViewModel.AppInfo, @Composable () -> Unit> { app ->
                         {

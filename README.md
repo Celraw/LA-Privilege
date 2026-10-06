@@ -84,10 +84,18 @@ bindService(intent, connection, Context.BIND_AUTO_CREATE)
 // 绑定成功后
 val service = IPrivilegeService.Stub.asInterface(binder)
 service.requestGrant(callback)          // 请求用户授权，结果异步回调
+if (service.apiVersion >= 2) {
+    // 必须由当前处于前台的申请方启动，效果与 Dhizuku.requestPermission() 相同。
+    startActivity(service.grantIntent)
+}
 val result = service.exec("id -u")      // [exitCode, stdout, stderr]
 ```
 
-`exec` / `execAsync` 会校验调用方 uid 是否在授权列表中，未授权返回 `code = -13`。
+调用顺序必须是 `requestGrant(callback)` 后立即启动 `grantIntent`。Intent 内含与当前
+Binder UID 绑定的一次性令牌，其他应用无法伪造或领取这次授权请求。API v1 客户端仍可
+运行，但只能通过通知进入授权页；升级到 API v2 才能直接在当前应用上方弹出。
+
+`exec` / `execAsync` 会校验调用方 UID、包名、签名及对应后端，未授权返回 `code = -13`。
 授权列表可在应用内「授权管理」页面随时撤销。
 
 ### 模块系统（AxManager 插件）

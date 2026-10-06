@@ -100,6 +100,8 @@
     <string name="grant_request_channel">授权请求</string>
     <string name="grant_request_channel_desc">应用请求借用权限时提醒</string>
     <string name="grant_request_notification">%1$s 正在请求授权</string>
+    <string name="block_application">屏蔽应用</string>
+    <string name="block_application_summary">以后直接拒绝该应用的授权请求，不再弹窗。关闭上方权限只会撤销授权，应用仍可再次申请。</string>
     <string name="keep_alive_channel">权限中枢</string>
     <string name="keep_alive_channel_desc">保持中枢可以接收授权请求</string>
     <string name="keep_alive_title">权限中枢运行中</string>

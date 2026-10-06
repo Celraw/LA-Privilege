@@ -167,6 +167,8 @@ base {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
 
@@ -189,6 +191,9 @@ dependencies {
     // hands out privilege on its own — activated once over ADB or root — with
     // no third-party app required.
     implementation(libs.dhizuku.api)
+    // Official Dhizuku server-side Binder implementation.  This makes this
+    // device-owner app discoverable by unmodified Dhizuku clients.
+    implementation("io.github.iamr0s:Dhizuku-SERVER_API:0.1.0")
     implementation(libs.rikka.hidden.compat)
     compileOnly(libs.rikka.hidden.stub)
     implementation(libs.rikka.refine.runtime)

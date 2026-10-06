@@ -4,7 +4,6 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import com.latools.privilege.receiver.PrivilegeDeviceAdminReceiver
 import com.latools.privilege.privilegeApp
-
 /**
  * Activates the **device owner** (Dhizuku) compatibility layer.
  *
@@ -59,9 +58,37 @@ object DeviceOwnerManager {
         )
     }
 
-    /** Command that removes this app as device owner (for completeness). */
-    fun deactivate(): Boolean =
-        PrivilegeManager.exec("dpm remove-active-admin ${adminComponent.flattenToString()}").isSuccess
+    /**
+     * Stop being the device owner.
+     *
+     * `dpm remove-active-admin` cannot remove an *active* device owner - Android
+     * refuses to let an owner drop itself that way, which is why the button used
+     * to do nothing at all. The supported route is the owner clearing itself
+     * through [DevicePolicyManager.clearDeviceOwnerApp], which needs no shell and
+     * therefore also works when no backend is connected. The shell command stays
+     * as a fallback for admins that are still removable.
+     */
+    fun deactivate(): Boolean {
+        if (!isDeviceOwner) return true
+
+        val cleared = runCatching {
+            privilegeApp.getSystemService(DevicePolicyManager::class.java)
+                ?.clearDeviceOwnerApp(privilegeApp.packageName)
+            !isDeviceOwner
+        }.getOrDefault(false)
+        if (cleared) return true
+
+        runCatching {
+            privilegeApp.getSystemService(DevicePolicyManager::class.java)
+                ?.removeActiveAdmin(adminComponent)
+        }
+
+        val removed = PrivilegeManager.exec(
+            "dpm remove-active-admin ${adminComponent.flattenToString()}"
+        ).isSuccess
+
+        return !isDeviceOwner && removed
+    }
 
     /**
      * Map Android's refusal reasons onto the concrete things the user must turn

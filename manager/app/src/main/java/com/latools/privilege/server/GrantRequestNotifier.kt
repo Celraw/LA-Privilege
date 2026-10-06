@@ -5,11 +5,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.latools.privilege.R
-import com.latools.privilege.ui.MainActivity
+import com.latools.privilege.grant.PendingGrantRequests
+import com.latools.privilege.ui.grantrequest.GrantRequestActivity
 
 /**
  * Raises the authorization prompt while the hub is in the background.
@@ -71,8 +71,11 @@ internal object GrantRequestNotifier {
         }
 
     private fun pendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val request = PendingGrantRequests.requests.value.firstOrNull()
+        val intent = if (request == null) {
+            android.content.Intent()
+        } else {
+            GrantRequestActivity.createIntent(context, request.uid, request.launchToken)
         }
         return PendingIntent.getActivity(
             context,

@@ -336,6 +336,37 @@ private fun AppProfileInner(
                     )
                 }
             }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                SwitchPreference(
+                    startAction = {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp),
+                            tint = colorScheme.onBackground,
+                        )
+                    },
+                    title = stringResource(R.string.block_application),
+                    summary = stringResource(R.string.block_application_summary),
+                    checked = profile.blocked,
+                    onCheckedChange = { blocked ->
+                        onProfileChange(
+                            profile.copy(
+                                blocked = blocked,
+                                allowSu = if (blocked) false else profile.allowSu,
+                                allowShizuku = if (blocked) false else profile.allowShizuku,
+                                allowDhizuku = if (blocked) false else profile.allowDhizuku,
+                            )
+                        )
+                    },
+                )
+            }
         }
 
         if (isUidGroup) {

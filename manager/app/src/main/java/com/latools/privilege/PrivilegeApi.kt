@@ -77,7 +77,7 @@ object PrivilegeApi {
     // ---- per-app grants (used to be the root allowlist) --------------------
 
     /** Number of apps currently authorised to borrow this module's privilege. */
-    fun getSuperuserCount(): Int = PrivilegeManager.grantedApps().size
+    fun getSuperuserCount(): Int = PrivilegeManager.grantedAppCount()
 
     fun uidShouldUmount(uid: Int): Boolean = false
 
@@ -88,13 +88,16 @@ object PrivilegeApi {
     fun getAppProfile(key: String?, uid: Int): Profile {
         val resolvedUid = if (uid > 0) uid else resolveUid(key.orEmpty())
         val record = PrivilegeManager.grantedApps().firstOrNull { it.uid == resolvedUid }
-        val backends = record?.backends.orEmpty()
+        val allowShizuku = PrivilegeManager.isGrantedFor(resolvedUid, PrivilegeBackend.SHIZUKU)
+        val allowDhizuku = PrivilegeManager.isGrantedFor(resolvedUid, PrivilegeBackend.DHIZUKU)
+        val blocked = PrivilegeManager.isBlocked(resolvedUid)
         return Profile(
             name = key ?: record?.packageName.orEmpty(),
             currentUid = if (resolvedUid > 0) resolvedUid else 0,
-            allowSu = backends.isNotEmpty(),
-            allowShizuku = PrivilegeBackend.SHIZUKU in backends,
-            allowDhizuku = PrivilegeBackend.DHIZUKU in backends,
+            allowSu = allowShizuku || allowDhizuku,
+            allowShizuku = allowShizuku,
+            allowDhizuku = allowDhizuku,
+            blocked = blocked,
         )
     }
 
@@ -106,6 +109,9 @@ object PrivilegeApi {
         val (packageName, label) = PrivilegeManager.describeUid(uid)
         val resolvedName = packageName.ifBlank { profile.name }
 
+        if (!PrivilegeManager.setBlocked(uid, resolvedName, label, profile.blocked)) return false
+        if (profile.blocked) return true
+
         // An app can only ever hold the backends it declares, so reconcile
         // against those instead of trusting the incoming flags one by one.
         val declared = PrivilegeManager.declaredBackends(resolvedName)
@@ -116,7 +122,7 @@ object PrivilegeApi {
                 PrivilegeBackend.NONE -> false
             }
             if (wanted) {
-                PrivilegeManager.grantApp(uid, resolvedName, label, backend)
+                if (!PrivilegeManager.grantApp(uid, resolvedName, label, backend)) return false
             } else {
                 PrivilegeManager.revokeApp(uid, backend)
             }
@@ -201,6 +207,7 @@ object PrivilegeApi {
         // summary; these two are what the switches actually drive.
         val allowShizuku: Boolean = false,
         val allowDhizuku: Boolean = false,
+        val blocked: Boolean = false,
 
         // these are used for root profile
         val rootUseDefault: Boolean = true,

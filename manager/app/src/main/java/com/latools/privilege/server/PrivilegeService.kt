@@ -10,6 +10,7 @@ import com.latools.privilege.IPrivilegeCallback
 import com.latools.privilege.IPrivilegeService
 import com.latools.privilege.grant.PendingGrantRequests
 import com.latools.privilege.privilege.PrivilegeManager
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.privilege.ShellResult
 import com.latools.privilege.ui.grantrequest.GrantRequestActivity
 import kotlinx.coroutines.CoroutineScope
@@ -40,8 +41,7 @@ class PrivilegeService : Service() {
         override fun getBackendName(): String =
             PrivilegeManager.status.value.activeBackend.displayName
 
-        override fun isGranted(): Boolean =
-            PrivilegeManager.isGrantedFor(Binder.getCallingUid(), activeBackend())
+        override fun isGranted(): Boolean = authorizedBackend(Binder.getCallingUid()) != null
 
         override fun requestGrant(callback: IPrivilegeCallback) {
             val uid = Binder.getCallingUid()
@@ -56,16 +56,15 @@ class PrivilegeService : Service() {
                 return
             }
 
-            if (declared.all { PrivilegeManager.isGrantedFor(uid, it) }) {
-                Log.i(TAG, "requestGrant uid=$uid already granted")
-                runCatching { callback.onGrantResult(true) }
+            if (PrivilegeManager.isBlocked(uid)) {
+                Log.i(TAG, "requestGrant uid=$uid is explicitly blocked")
+                runCatching { callback.onGrantResult(false) }
                 return
             }
 
-            // Do not let an app spam the user with prompts right after a rejection.
-            if (PendingGrantRequests.isCoolingDown(uid)) {
-                Log.i(TAG, "requestGrant uid=$uid in deny cooldown")
-                runCatching { callback.onGrantResult(false) }
+            if (declared.all { PrivilegeManager.isGrantedFor(uid, it) }) {
+                Log.i(TAG, "requestGrant uid=$uid already granted")
+                runCatching { callback.onGrantResult(true) }
                 return
             }
 
@@ -79,43 +78,55 @@ class PrivilegeService : Service() {
             promptUser(label)
         }
 
+        override fun getGrantIntent(): Intent {
+            val request = PendingGrantRequests.peek(Binder.getCallingUid()) ?: return Intent()
+            return GrantRequestActivity.createIntent(
+                this@PrivilegeService,
+                request.uid,
+                request.launchToken,
+            )
+        }
+
         override fun exec(command: String): Array<String> {
             val uid = Binder.getCallingUid()
-            if (!isAllowedNow(uid)) {
+            val backend = authorizedBackend(uid)
+            if (backend == null) {
                 return ShellResult.toTriple(
                     ShellResult.failure("com.latools.privilege: this app is not granted", code = -13)
                 )
             }
             PrivilegeManager.touchApp(uid)
-            return ShellResult.toTriple(PrivilegeManager.exec(command))
+            return ShellResult.toTriple(PrivilegeManager.exec(command, backend))
         }
 
         override fun execAsync(command: String, callback: IPrivilegeCallback) {
             val uid = Binder.getCallingUid()
-            if (!isAllowedNow(uid)) {
+            val backend = authorizedBackend(uid)
+            if (backend == null) {
                 runCatching { callback.onResult(-13, "", "com.latools.privilege: this app is not granted") }
                 return
             }
             PrivilegeManager.touchApp(uid)
             scope.launch {
-                val result = PrivilegeManager.exec(command)
+                val result = PrivilegeManager.exec(command, backend)
                 runCatching { callback.onResult(result.code, result.stdoutText, result.stderrText) }
             }
         }
     }
 
-    private fun activeBackend() = PrivilegeManager.status.value.activeBackend
-
     /**
-     * A caller may act only if it holds a grant for the backend that is
-     * currently active. Checking the active backend rather than "any grant"
-     * means revoking one backend cannot leave the other quietly usable.
+     * Return the exact backend this caller may use. The returned value is also
+     * passed to execution, preventing a backend switch between check and use.
      */
-    private fun isAllowedNow(uid: Int): Boolean =
-        PrivilegeManager.isGrantedFor(uid, activeBackend())
+    private fun authorizedBackend(uid: Int): PrivilegeBackend? {
+        val backend = PrivilegeManager.refresh().activeBackend
+        return BackendAuthorization.select(backend) {
+            PrivilegeManager.isGrantedFor(uid, it)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder {
-        Log.i(TAG, "onBind from pid=${Binder.getCallingPid()} uid=${Binder.getCallingUid()}")
+        Log.i(TAG, "Privilege service bound")
         return binder
     }
 
@@ -140,13 +151,9 @@ class PrivilegeService : Service() {
     private fun promptUser(label: String) {
         if (startOverlayThroughPrivilege()) return
 
-        // No backend yet, so the shell identity cannot start it for us. Surface
-        // the request now instead of after the plain start below: that one is
-        // silently dropped while we are in the background, and returning early
-        // on it would leave the request invisible.
+        // API v2 clients start getGrantIntent() from their foreground process.
+        // Keep this notification for older clients that cannot do that yet.
         GrantRequestNotifier.notify(this, label)
-
-        startOverlayDirectly()
     }
 
     /**
@@ -154,18 +161,14 @@ class PrivilegeService : Service() {
      * starts are not subject to the background restriction that applies to us.
      */
     private fun startOverlayThroughPrivilege(): Boolean = runCatching {
+        val request = PendingGrantRequests.requests.value.firstOrNull() ?: return false
         val component = ComponentName(this, GrantRequestActivity::class.java).flattenToShortString()
-        PrivilegeManager.exec("am start -n $component").isSuccess
-    }.getOrDefault(false)
-
-    /** Plain start, which the system accepts while we still count as visible. */
-    private fun startOverlayDirectly(): Boolean = runCatching {
-        startActivity(
-            Intent(this, GrantRequestActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
-        true
+        PrivilegeManager.exec(
+            "am start -a ${GrantRequestActivity.ACTION_REQUEST_PERMISSION} " +
+                "--ei ${GrantRequestActivity.EXTRA_REQUEST_UID} ${request.uid} " +
+                "--es ${GrantRequestActivity.EXTRA_LAUNCH_TOKEN} '${request.launchToken}' " +
+                "-n $component"
+        ).isSuccess
     }.getOrDefault(false)
 
     companion object {

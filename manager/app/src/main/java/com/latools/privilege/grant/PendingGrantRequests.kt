@@ -5,6 +5,7 @@ import com.latools.privilege.privilege.PrivilegeBackend
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 /**
  * An app that bound to the exported privilege service and is waiting for the
@@ -18,32 +19,15 @@ data class PendingGrant(
     /** The backends the requester declares; those are what can be granted. */
     val backends: Set<PrivilegeBackend>,
     val callback: IPrivilegeCallback?,
+    /** One-time capability required to open this request's authorization UI. */
+    val launchToken: String = UUID.randomUUID().toString(),
 )
 
 /** In-memory queue of grant requests; the UI observes [requests]. */
 object PendingGrantRequests {
 
-    /**
-     * After a rejection the same uid is answered directly for this long instead
-     * of prompting again, so an app cannot wear the user down by asking in a
-     * loop. A grant made from the hub's own UI is never affected.
-     */
-    private const val DENY_COOLDOWN_MS = 30_000L
-
     private val _requests = MutableStateFlow<List<PendingGrant>>(emptyList())
     val requests: StateFlow<List<PendingGrant>> = _requests.asStateFlow()
-
-    private val deniedAt = mutableMapOf<Int, Long>()
-
-    /** True while [uid] is still cooling down from a recent rejection. */
-    fun isCoolingDown(uid: Int, now: Long = System.currentTimeMillis()): Boolean {
-        val at = deniedAt[uid] ?: return false
-        if (now - at >= DENY_COOLDOWN_MS) {
-            deniedAt.remove(uid)
-            return false
-        }
-        return true
-    }
 
     fun add(
         uid: Int,
@@ -71,11 +55,6 @@ object PendingGrantRequests {
      */
     fun resolve(uid: Int, granted: Boolean): PendingGrant? {
         val request = remove(uid) ?: return null
-        if (granted) {
-            deniedAt.remove(uid)
-        } else {
-            deniedAt[uid] = System.currentTimeMillis()
-        }
         runCatching { request.callback?.onGrantResult(granted) }
         return request
     }
