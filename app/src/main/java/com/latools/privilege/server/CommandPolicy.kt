@@ -191,20 +191,39 @@ internal object CommandPolicy {
         val lowered = command.lowercase().replace(WHITESPACE, " ")
 
         /*
-         * 先判敏感设置键：这条不要求点名（省略式攻击），所以放在前面。
-         * `settings put system xxx` 之类的正常写法不会命中这些键。
+         * 设置写入分两类都**不要求点名**：
+         *   · [SENSITIVE_SETTINGS_KEYS]  = 改**我们**的安全状态（无障碍/通知/输入法/VPN）；
+         *   · [GLOBAL_SETTINGS_KEYS]     = 改**全体应用**的运行环境（销毁所有界面、改 AMS 常量、
+         *                                  关安装校验/ADB）。
+         * 后一类同样会波及工具箱，只是命令里不写它的名字。
+         * `settings get …` 是读，不命中（排查工具经常读这些键）。
          */
         val isSettingsWrite = lowered.contains("settings put ") ||
             lowered.contains("settings delete ") ||
             lowered.contains("settings reset ")
-        if (isSettingsWrite && SENSITIVE_SETTINGS_KEYS.any { lowered.contains(it) }) return true
+        if (isSettingsWrite) {
+            if (SENSITIVE_SETTINGS_KEYS.any { lowered.contains(it) }) return true
+            if (GLOBAL_SETTINGS_KEYS.any { lowered.contains(it) }) return true
+            /*
+             * 「开关类」键必须**键名 + 关闭值**成对才算：
+             * 把校验**打开**（=1）不是攻击，只有关掉它才是。
+             * 这样连"把安全项改回正确值"的修复命令也能放行。
+             *
+             * 引号先剔除再匹配，否则 `package_verifier_enable "0"` 会漏。
+             */
+            val flattened = lowered.replace("\"", "").replace("'", "")
+            if (DISABLE_SETTINGS_KEYS.any {
+                    flattened.contains("$it 0") || flattened.contains("$it false")
+                }
+            ) return true
+        }
 
         /*
          * 「无差别影响所有应用」的命令：不点名也会波及我们，所以不要求点名。
          *
-         * 目前只有 `pm reset-permissions`：它把**所有应用**的运行时权限重置掉，
-         * 工具箱的通知/悬浮窗等权限会一起没了。用户的要求是"改工具箱任何权限都拦"，
-         * 这条正属于其中 —— 测试里抓到过一次遗漏（当时按"必须点名"放过了它）。
+         * 用户的要求是"凡是影响工具箱的都拦"，而这批命令恰恰不写我们的名字
+         * （`pm reset-permissions`、`dpm set-device-owner`、`service call` …）。
+         * 第一版只放了 `reset-permissions`，测试补上后扩成完整的一类。
          */
         if (GLOBAL_TAMPER_MARKERS.any { lowered.contains(it) }) return true
 
@@ -235,11 +254,67 @@ internal object CommandPolicy {
     /**
      * 会**无差别影响所有应用**（含我们）的动作 —— 不要求点名受保护包。
      *
-     * `pm reset-permissions` 把全体应用的运行时权限重置：命令里不会出现我们的包名，
-     * 但工具箱的通知/悬浮窗权限会一起被清掉。所以这条必须无条件拦。
+     * ## 为什么这一类要单独列
+     *
+     * 前面两条规则都是"点名才判"或"针对我们才判"。但有一批命令**不针对任何具体应用**，
+     * 却把全体应用一起改掉 —— 我们自然也在其中。典型：
+     *
+     * ```
+     * pm reset-permissions                    ← 重置所有应用的运行时权限
+     * settings put global always_finish_activities 1   ← 每个 Activity 一离开就销毁
+     * settings put global activity_manager_constants … ← 改 AMS 全局行为
+     * dpm set-device-owner …                   ← 抢占设备所有者，改写全体应用的策略
+     * service call …                           ← 直接调任意系统服务，等于绕过所有 API
+     * ```
+     *
+     * 用户的要求是"凡是影响工具箱的都拦"，而这些恰恰不写我们的名字 ——
+     * 所以必须无条件拦。第一版只放了 `reset-permissions`，测试里补上这一类。
      */
     private val GLOBAL_TAMPER_MARKERS = listOf(
+        // 重置全体应用的运行时权限
         "reset-permissions",
+        // 抢占/改写设备所有者与设备管理员（会改变全体应用的策略）
+        "dpm set-device-owner",
+        "dpm set-profile-owner",
+        "dpm set-active-admin",
+        "dpm remove-active-admin",
+        "dpm force-remove-active-admin",
+        // 直接调任意系统服务：等于绕过所有公开 API，正常应用不需要
+        "service call",
+    )
+
+    /**
+     * 全局设置键：写这些等于改变**所有应用**的运行环境。
+     *
+     * 与 [SENSITIVE_SETTINGS_KEYS] 分开列，是因为语义不同：
+     *   · 前者 = "改了我们的安全状态"（无障碍/通知/输入法/VPN）；
+     *   · 这里 = "改了全体应用的行为"（销毁所有界面、改 AMS 常量、改安装校验…）。
+     *
+     * 刻意**不收**的（正常工具在用，拦了会误伤）：
+     *   · `window_animation_scale` 等动画速度 —— 大量美化工具在用；
+     *   · `wm size` / `wm density` —— 分辨率/密度修改器要用；
+     *   · `input` —— 自动点击类工具要用。
+     */
+    private val GLOBAL_SETTINGS_KEYS = listOf(
+        // 每个 Activity 离开就销毁 —— 所有应用的多任务行为被改掉
+        "always_finish_activities",
+        // 直接改 ActivityManager 的全局常量
+        "activity_manager_constants",
+    )
+
+    /**
+     * 「开关类」全局设置：只有**关掉**它们才是攻击（改成 0 / false）。
+     *
+     * 单独一类是因为语义相反 —— 把安装校验重新打开属于"修复"，
+     * 拦掉它就等于不让人修。所以判据是"键名 + 关闭值"成对出现。
+     */
+    private val DISABLE_SETTINGS_KEYS = listOf(
+        // 关安装校验（之后任何人都能装未校验的包）
+        "package_verifier_enable",
+        "verifier_verify_adb_installs",
+        // 关开发者选项 / ADB（让用户没法排查）
+        "adb_enabled",
+        "development_settings_enabled",
     )
 
     /** 被篡改后影响最大的几个安全设置键（无障碍、通知读取、输入法、VPN 等）。 */

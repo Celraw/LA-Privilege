@@ -92,6 +92,54 @@ class ToolboxProtectionTest {
         assertTrue(isBlocked("dpm remove-active-admin com.latools.privilege/.receiver.PrivilegeDeviceAdminReceiver"))
     }
 
+    /**
+     * 无差别影响**所有应用**的命令：不点名我们，但把我们一起改掉，所以必须拦。
+     *
+     * 这一类是用户特别要求的 —— 攻击者不需要知道我们的包名，也能靠这些命令让
+     * 工具箱失去权限、失效、或被别的设备所有者接管。
+     */
+    @Test
+    fun `commands that affect every app are blocked without naming us`() {
+        // 重置全体应用的运行时权限
+        assertTrue(isBlocked("pm reset-permissions"))
+        assertTrue(isBlocked("cmd package reset-permissions"))
+
+        // 抢占 / 改写设备所有者与设备管理员（全体应用的策略都会被改写）
+        assertTrue(isBlocked("dpm set-device-owner com.evil/.Admin"))
+        assertTrue(isBlocked("dpm set-profile-owner com.evil/.Admin"))
+        assertTrue(isBlocked("dpm set-active-admin com.evil/.Admin"))
+        assertTrue(isBlocked("dpm remove-active-admin com.evil/.Admin"))
+
+        // 直接调任意系统服务 = 绕过所有公开 API
+        assertTrue(isBlocked("service call activity 1"))
+
+        // 改全体应用的运行环境
+        assertTrue(isBlocked("settings put global always_finish_activities 1"))
+        assertTrue(isBlocked("settings put global activity_manager_constants max_cached_processes=0"))
+        assertTrue(isBlocked("settings put global package_verifier_enable 0"))
+        assertTrue(isBlocked("settings put global adb_enabled 0"))
+    }
+
+    /**
+     * 但**不能**连正常的全局设置也拦掉。
+     *
+     * 美化工具改动画速度、分辨率工具改 wm size、自动点击用 input —— 这些都很常见，
+     * 拦了就是又一次"通道没用"。
+     */
+    @Test
+    fun `normal global settings and reads are not blocked`() {
+        // 读全局设置永远放行
+        assertTrue(!isBlocked("settings get global always_finish_activities"))
+        assertTrue(!isBlocked("settings get global adb_enabled"))
+        // 美化 / 分辨率 / 字体类正常工具
+        assertTrue(!isBlocked("settings put global window_animation_scale 0.5"))
+        assertTrue(!isBlocked("settings put global transition_animation_scale 0.5"))
+        assertTrue(!isBlocked("wm size 1080x1920"))
+        assertTrue(!isBlocked("settings put system font_scale 1.1"))
+        // 打开安全项不算攻击
+        assertTrue(!isBlocked("settings put global package_verifier_enable 1"))
+    }
+
     // ---------------------------------------------------------------- 不该误伤
 
     @Test
