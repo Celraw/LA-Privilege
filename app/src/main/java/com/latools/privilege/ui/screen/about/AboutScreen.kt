@@ -31,10 +31,10 @@ fun AboutScreen() {
     var taps by remember { mutableIntStateOf(0) }
 
     /*
-     * 这里原先渲染 R.string.about_source_code，并把 %1$s / %2$s 填成
-     * github.com/tiann/KernelSU 与 t.me/KernelSU —— 那是上游 KernelSU 的仓库和频道，
-     * 本模块既不是 KernelSU 也没有对应的仓库/频道，链接只会把用户带到无关项目，
-     * 所以整行删掉（不编造替换网址）。字符串键仍留在 strings.xml 里不动。
+     * 这里原先渲染 R.string.about_source_code，填的是上游项目的仓库与频道地址 ——
+     * 那属于改造前的来源工程，本应用既不是它、也没有对应的仓库/频道，
+     * 链接只会把用户带到无关项目，所以整行删掉（不编造替换网址）。
+     * 字符串键仍留在 strings.xml 里不动。
      */
     val links = buildList {
         /*
