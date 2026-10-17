@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.latools.privilege.R
@@ -41,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -49,14 +51,45 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.ConvertFile
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * Activation page, built from the KernelSU Install page: same Scaffold, same
- * TopBar, same Card + BasicComponent entries — only the content changed from
- * "install the kernel" to "activate the privilege compatibility layers".
+ * 激活页（Miuix 风格）。
+ *
+ * ## 这一版改了什么，为什么改
+ *
+ * 上一版只有两个「会变字的按钮」：
+ *
+ * ```
+ * [无线调试配对]        ← 未配对时
+ * [通过无线调试激活]    ← 已配对后，同一个按钮换了个字
+ * ```
+ *
+ * 用户看不出这是**两步**，也看不出点下去会发生什么（会弹一条通知要配对码），
+ * 更看不出「没配对时点第 2 步会失败」。原版 Shizuku 把这两步分开讲清楚，
+ * 而这里糊成了一个按钮 —— 这就是"不如原版清楚"的地方。
+ *
+ * 现在把两条路拆开、各写成明确的步骤：
+ *
+ * ```
+ * 方式一 · 无线调试（无需电脑）
+ *   第 1 步 · 配对    [未配对 / 已配对]  [去配对]
+ *   第 2 步 · 激活    [通过无线调试激活]   ← 未配对时禁用并说明原因
+ * 方式二 · 用电脑执行一次命令
+ *   命令 + [复制]
+ * ```
+ *
+ * ## 另外去掉了一个误导性的主按钮
+ *
+ * 上一版 Shizuku 卡片上有个「激活」按钮，但它在**未连接**时只做
+ * `refresh()` + `requestPermission()` —— 既不会拉起内置服务端，也不会让任何东西
+ * 变成可用。真正能把服务端拉起来的只有下面两条路（无线调试 / 电脑执行命令）。
+ *
+ * 所以现在：**已连接时**才显示「取消激活」，未连接时只显示两条路，
+ * 不再放一个点了没反应的按钮。
  */
 @Composable
 internal fun ActivationScreenMiuix(
@@ -102,12 +135,26 @@ internal fun ActivationScreenMiuix(
                 overscrollEffect = null,
             ) {
                 item {
-                    // ---- Shizuku layer ----
+                    // ---- 总览说明 ----
                     Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(R.string.activation_hint),
+                                style = MiuixTheme.textStyles.body2,
+                                color = colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+
+                    // ---- Shizuku 层 ----
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    ) {
                         BasicComponent(
                             title = stringResource(R.string.activation_shizuku),
                             summary = shizukuSummary(state),
-                            onClick = state.toggleShizuku,
                             startAction = {
                                 Icon(
                                     MiuixIcons.ConvertFile,
@@ -117,33 +164,102 @@ internal fun ActivationScreenMiuix(
                                 )
                             },
                         )
-                        TextButton(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            text = stringResource(
-                                if (state.status.connected) R.string.activation_deactivate
-                                else R.string.activation_activate
-                            ),
-                            enabled = !state.busy,
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                            onClick = state.toggleShizuku,
+
+                        /*
+                         * 只在**已连接**时给「取消激活」。
+                         * 未连接时不放激活按钮 —— 见文件顶部说明：
+                         * 那个按钮点了不会让任何东西可用。
+                         */
+                        if (state.status.connected) {
+                            TextButton(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                text = stringResource(R.string.activation_deactivate),
+                                enabled = !state.busy,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                onClick = state.toggleShizuku,
+                            )
+                        }
+
+                        // ---- 方式一：无线调试，两步 ----
+                        SectionLabel(stringResource(R.string.activation_way_wireless))
+
+                        BasicComponent(
+                            title = stringResource(R.string.activation_step_pair),
+                            summary = when {
+                                state.busy -> stringResource(R.string.activation_busy)
+                                state.wirelessPaired -> stringResource(R.string.activation_pair_done)
+                                else -> stringResource(R.string.activation_pair_hint)
+                            },
+                            onClick = if (state.wirelessPaired) null else state.activateWireless,
+                            endActions = {
+                                if (state.wirelessPaired) {
+                                    // 已配对时不再给动作，只显示状态，避免用户重复配对
+                                    Text(
+                                        text = stringResource(R.string.activation_paired),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    )
+                                } else {
+                                    TextButton(
+                                        text = stringResource(R.string.activation_pair_action),
+                                        enabled = !state.busy,
+                                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                                        onClick = state.activateWireless,
+                                    )
+                                }
+                            },
                         )
-                        // Raise the same layer over wireless debugging, no cable.
-                        TextButton(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            text = stringResource(
-                                if (state.wirelessPaired) R.string.activation_wireless_activate
-                                else R.string.activation_wireless_pair
-                            ),
-                            enabled = !state.busy,
-                            onClick = state.activateWireless,
+
+                        BasicComponent(
+                            title = stringResource(R.string.activation_step_activate),
+                            /*
+                             * 未配对时把「为什么不能点」写清楚。
+                             * 这条文案（activation_wireless_pair_required）之前就写好了，
+                             * 但从来没接到界面上 —— 于是用户只能靠点了没反应来猜。
+                             */
+                            summary = if (state.wirelessPaired) {
+                                stringResource(R.string.activation_pair_done)
+                            } else {
+                                stringResource(R.string.activation_wireless_pair_required)
+                            },
+                            endActions = {
+                                TextButton(
+                                    text = stringResource(R.string.activation_wireless_activate),
+                                    enabled = !state.busy && state.wirelessPaired,
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    onClick = state.activateWireless,
+                                )
+                            },
+                        )
+
+                        // ---- 方式二：电脑执行命令 ----
+                        SectionLabel(stringResource(R.string.activation_way_adb))
+
+                        BasicComponent(
+                            title = stringResource(R.string.activation_adb_summary),
+                            summary = null,
+                        )
+                        BasicComponent(
+                            title = stringResource(R.string.activation_copy_command),
+                            summary = state.command,
+                            onClick = state.copyCommand,
+                            endActions = {
+                                IconButton(onClick = state.copyCommand) {
+                                    Icon(
+                                        MiuixIcons.Basic.ArrowRight,
+                                        modifier = Modifier.size(16.dp),
+                                        contentDescription = stringResource(R.string.activation_copy_command),
+                                        tint = colorScheme.onSurfaceVariantActions,
+                                    )
+                                }
+                            },
                         )
                     }
 
-                    // ---- Dhizuku layer ----
+                    // ---- Dhizuku 层 ----
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -152,9 +268,6 @@ internal fun ActivationScreenMiuix(
                         BasicComponent(
                             title = stringResource(R.string.activation_dhizuku),
                             summary = dhizukuSummary(state),
-                            onClick = {
-                                if (state.isDeviceOwner) state.deactivateOwner() else state.activateOwner()
-                            },
                             startAction = {
                                 Icon(
                                     MiuixIcons.ConvertFile,
@@ -180,40 +293,7 @@ internal fun ActivationScreenMiuix(
                         )
                     }
 
-                    // ---- one-time ADB start for the shell layer ----
-                    if (!state.status.connected) {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp),
-                        ) {
-                            BasicComponent(
-                                title = stringResource(R.string.activation_adb_hint),
-                                summary = state.command,
-                                onClick = state.copyCommand,
-                                startAction = {
-                                    Icon(
-                                        MiuixIcons.ConvertFile,
-                                        tint = colorScheme.onSurface,
-                                        modifier = Modifier.padding(end = 12.dp),
-                                        contentDescription = null,
-                                    )
-                                },
-                                endActions = {
-                                    IconButton(onClick = state.copyCommand) {
-                                        Icon(
-                                            MiuixIcons.Basic.ArrowRight,
-                                            modifier = Modifier.size(16.dp),
-                                            contentDescription = stringResource(R.string.activation_copy_command),
-                                            tint = colorScheme.onSurfaceVariantActions,
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    // ---- device owner refusal checklist ----
+                    // ---- device owner 被拒绝时的逐项检查 ----
                     val result = state.ownerResult
                     if (result != null && !result.success) {
                         Card(
@@ -258,19 +338,32 @@ internal fun ActivationScreenMiuix(
     }
 }
 
+/** 卡内的分组小标题（"方式一 / 方式二"）。 */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.footnote1,
+        color = colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+    )
+}
+
 @Composable
 private fun shizukuSummary(state: ActivationState): String = when {
     state.status.connected -> stringResource(R.string.activation_state_shizuku_active, state.status.uid)
     state.status.shizukuGranted -> stringResource(R.string.activation_state_shizuku_ready)
-    else -> stringResource(R.string.activation_shizuku_summary)
+    // 用「未激活 · 需要一次 ADB 启动」而不是笼统的简介：
+    // 用户此刻最需要知道的是"还差什么"，不是"这是什么"。
+    else -> stringResource(R.string.activation_state_shizuku_idle)
 }
 
 @Composable
-private fun dhizukuSummary(state: ActivationState): String =
-    stringResource(
-        if (state.isDeviceOwner) R.string.activation_state_owner_active
-        else R.string.activation_dhizuku_summary
-    )
+private fun dhizukuSummary(state: ActivationState): String = when {
+    state.isDeviceOwner -> stringResource(R.string.activation_state_owner_active)
+    state.ownerResult != null && !state.ownerResult.success -> stringResource(R.string.activation_dhizuku_summary)
+    else -> stringResource(R.string.activation_state_owner_idle)
+}
 
 @Composable
 private fun TopBar(

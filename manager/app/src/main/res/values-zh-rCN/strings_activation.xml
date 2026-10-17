@@ -19,4 +19,24 @@
     <string name="activation_state_shizuku_idle">未激活 · 需要一次 ADB 启动内置服务端</string>
     <string name="activation_state_owner_active">已激活 · 本应用是设备拥有者</string>
     <string name="activation_state_owner_idle">未激活 · 点击后才会执行激活命令</string>
+
+    <!--
+      激活页的分步说明。
+
+      为什么需要这一批：这一页原先只有一个会变字的按钮（「无线调试配对」→
+      「通过无线调试激活」），用户看不出它其实是**两步**，也看不出点下去会发生什么
+      （会弹一条通知要配对码）。配上「下一步该做什么」的说明后，
+      才和原版 Shizuku 的激活流程一样清楚。
+    -->
+    <string name="activation_way_wireless">方式一 · 无线调试（无需电脑）</string>
+    <string name="activation_way_adb">方式二 · 用电脑执行一次命令</string>
+    <string name="activation_step_pair">第 1 步 · 配对</string>
+    <string name="activation_step_activate">第 2 步 · 激活</string>
+    <string name="activation_paired">已配对</string>
+    <string name="activation_not_paired">未配对</string>
+    <string name="activation_pair_action">去配对</string>
+    <string name="activation_pair_hint">点「去配对」后会弹出一条通知，让你输入系统「无线调试」界面上显示的配对码。</string>
+    <string name="activation_pair_done">已配对，可以执行第 2 步了。</string>
+    <string name="activation_adb_summary">在电脑上执行一次即可，之后内置服务端会自己常驻，不用再连电脑。</string>
+    <string name="activation_busy">正在处理…</string>
 </resources>

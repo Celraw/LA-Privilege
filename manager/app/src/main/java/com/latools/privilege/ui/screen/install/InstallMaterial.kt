@@ -10,8 +10,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -28,14 +27,19 @@ import com.latools.privilege.ui.component.material.TopBarBackButton
 import com.latools.privilege.ui.component.material.expressiveTopAppBarColors
 
 /**
- * Material flavour of the activation page — the same segmented-list layout the
- * Settings page uses.
+ * 激活页（Material 风格）。
+ *
+ * 与 Miuix 版**逐项对齐**：同样是「总览说明 → Shizuku 两步 → 电脑命令 → Dhizuku」，
+ * 改动原因见 `InstallMiuix.kt` 顶部的长注释（一句话：把糊成一个按钮的
+ * "配对/激活" 两步拆开讲清楚，并去掉未连接时那个点了没反应的「激活」）。
+ *
+ * 两套皮肤必须保持一致 —— 只在其中一侧修，等于给一半用户保留了旧问题。
  */
 @Composable
 internal fun ActivationScreenMaterial(
     state: ActivationState,
     onBack: () -> Unit,
-    snackbarHost: SnackbarHostState,
+    snackbarHost: androidx.compose.material3.SnackbarHostState,
 ) {
     ExpressiveScaffold(
         topBar = {
@@ -52,54 +56,152 @@ internal fun ActivationScreenMaterial(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            // ---- 总览说明 ----
             SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 13.dp),
                 content = listOf(
                     {
                         SegmentedListItem(
-                            onClick = state.toggleShizuku,
+                            headlineContent = {
+                                Text(
+                                    text = stringResource(R.string.activation_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                        )
+                    },
+                ),
+            )
+
+            // ---- Shizuku 兼容层 ----
+            SectionLabel(stringResource(R.string.activation_shizuku))
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = buildList {
+                    add({
+                        SegmentedListItem(
                             leadingContent = { Icon(Icons.Filled.Security, null) },
-                            headlineContent = { Text(stringResource(R.string.activation_shizuku)) },
-                            supportingContent = { Text(shizukuSummary(state)) },
+                            headlineContent = { Text(shizukuSummary(state)) },
                             trailingContent = {
                                 if (state.busy) {
                                     CircularProgressIndicator(Modifier.padding(8.dp))
+                                }
+                            },
+                        )
+                    })
+                    // 只在已连接时给「取消激活」；未连接时那个按钮点了不会让任何东西可用
+                    if (state.status.connected) {
+                        add({
+                            SegmentedListItem(
+                                headlineContent = { Text(stringResource(R.string.activation_deactivate)) },
+                                onClick = state.toggleShizuku,
+                            )
+                        })
+                    }
+                },
+            )
+
+            // ---- 方式一：无线调试（两步）----
+            SectionLabel(stringResource(R.string.activation_way_wireless))
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = listOf(
+                    {
+                        SegmentedListItem(
+                            headlineContent = { Text(stringResource(R.string.activation_step_pair)) },
+                            supportingContent = {
+                                Text(
+                                    when {
+                                        state.busy -> stringResource(R.string.activation_busy)
+                                        state.wirelessPaired -> stringResource(R.string.activation_pair_done)
+                                        else -> stringResource(R.string.activation_pair_hint)
+                                    },
+                                )
+                            },
+                            trailingContent = {
+                                if (state.wirelessPaired) {
+                                    Text(
+                                        text = stringResource(R.string.activation_paired),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 } else {
-                                    TextButton(onClick = state.toggleShizuku) {
-                                        Text(
-                                            stringResource(
-                                                if (state.status.connected) R.string.activation_deactivate
-                                                else R.string.activation_activate
-                                            )
-                                        )
+                                    TextButton(
+                                        onClick = state.activateWireless,
+                                        enabled = !state.busy,
+                                    ) {
+                                        Text(stringResource(R.string.activation_pair_action))
                                     }
                                 }
                             },
                         )
                     },
                     {
-                        // Raise the same layer over wireless debugging, no cable.
                         SegmentedListItem(
-                            onClick = state.activateWireless,
-                            leadingContent = { Icon(Icons.Filled.Badge, null) },
-                            headlineContent = {
+                            headlineContent = { Text(stringResource(R.string.activation_step_activate)) },
+                            /*
+                             * 未配对时把「为什么不能点」写清楚。
+                             * 这条文案之前就写好了但从未接到界面 ——
+                             * 用户只能靠"点了没反应"去猜。
+                             */
+                            supportingContent = {
                                 Text(
-                                    stringResource(
-                                        if (state.wirelessPaired) R.string.activation_wireless_activate
-                                        else R.string.activation_wireless_pair
-                                    )
+                                    if (state.wirelessPaired) {
+                                        stringResource(R.string.activation_pair_done)
+                                    } else {
+                                        stringResource(R.string.activation_wireless_pair_required)
+                                    },
                                 )
                             },
+                            trailingContent = {
+                                TextButton(
+                                    onClick = state.activateWireless,
+                                    enabled = !state.busy && state.wirelessPaired,
+                                ) {
+                                    Text(stringResource(R.string.activation_wireless_activate))
+                                }
+                            },
+                        )
+                    },
+                ),
+            )
+
+            // ---- 方式二：电脑执行命令 ----
+            SectionLabel(stringResource(R.string.activation_way_adb))
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = listOf(
+                    {
+                        SegmentedListItem(
+                            headlineContent = { Text(stringResource(R.string.activation_adb_summary)) },
                         )
                     },
                     {
                         SegmentedListItem(
-                            onClick = {
-                                if (state.isDeviceOwner) state.deactivateOwner() else state.activateOwner()
+                            headlineContent = { Text(stringResource(R.string.activation_copy_command)) },
+                            supportingContent = {
+                                Text(text = state.command, fontFamily = FontFamily.Monospace)
                             },
+                            trailingContent = {
+                                TextButton(onClick = state.copyCommand) {
+                                    Text(stringResource(R.string.activation_copy_command))
+                                }
+                            },
+                        )
+                    },
+                ),
+            )
+
+            // ---- Dhizuku 兼容层 ----
+            SectionLabel(stringResource(R.string.activation_dhizuku))
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = listOf(
+                    {
+                        SegmentedListItem(
                             leadingContent = { Icon(Icons.Filled.Badge, null) },
-                            headlineContent = { Text(stringResource(R.string.activation_dhizuku)) },
-                            supportingContent = { Text(dhizukuSummary(state)) },
+                            headlineContent = { Text(dhizukuSummary(state)) },
                             trailingContent = {
                                 if (state.busy) {
                                     CircularProgressIndicator(Modifier.padding(8.dp))
@@ -108,7 +210,7 @@ internal fun ActivationScreenMaterial(
                                         onClick = {
                                             if (state.isDeviceOwner) state.deactivateOwner()
                                             else state.activateOwner()
-                                        }
+                                        },
                                     ) {
                                         Text(
                                             stringResource(
@@ -124,28 +226,7 @@ internal fun ActivationScreenMaterial(
                 ),
             )
 
-            if (!state.status.connected) {
-                SegmentedColumn(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-                    content = listOf(
-                        {
-                            SegmentedListItem(
-                                onClick = state.copyCommand,
-                                headlineContent = { Text(stringResource(R.string.activation_adb_hint)) },
-                                supportingContent = {
-                                    Text(text = state.command, fontFamily = FontFamily.Monospace)
-                                },
-                                trailingContent = {
-                                    TextButton(onClick = state.copyCommand) {
-                                        Text(stringResource(R.string.activation_copy_command))
-                                    }
-                                },
-                            )
-                        },
-                    ),
-                )
-            }
-
+            // ---- device owner 被拒绝时的逐项检查 ----
             state.ownerResult?.let { result ->
                 if (!result.success) {
                     SegmentedColumn(
@@ -173,16 +254,28 @@ internal fun ActivationScreenMaterial(
     }
 }
 
+/** 分组小标题（"方式一 / 方式二"），与 Miuix 版的 SectionLabel 对应。 */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+    )
+}
+
 @Composable
 private fun shizukuSummary(state: ActivationState): String = when {
     state.status.connected -> stringResource(R.string.activation_state_shizuku_active, state.status.uid)
     state.status.shizukuGranted -> stringResource(R.string.activation_state_shizuku_ready)
-    else -> stringResource(R.string.activation_shizuku_summary)
+    // 用「未激活 · 需要一次 ADB 启动」而不是笼统简介：此刻用户最需要知道"还差什么"
+    else -> stringResource(R.string.activation_state_shizuku_idle)
 }
 
 @Composable
-private fun dhizukuSummary(state: ActivationState): String =
-    stringResource(
-        if (state.isDeviceOwner) R.string.activation_state_owner_active
-        else R.string.activation_dhizuku_summary
-    )
+private fun dhizukuSummary(state: ActivationState): String = when {
+    state.isDeviceOwner -> stringResource(R.string.activation_state_owner_active)
+    state.ownerResult != null && !state.ownerResult.success -> stringResource(R.string.activation_dhizuku_summary)
+    else -> stringResource(R.string.activation_state_owner_idle)
+}

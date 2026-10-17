@@ -19,4 +19,24 @@
     <string name="activation_state_shizuku_idle">Inactive · needs one ADB start of the built-in server</string>
     <string name="activation_state_owner_active">Active · this app is the device owner</string>
     <string name="activation_state_owner_idle">Inactive · the command runs only after you tap activate</string>
+
+    <!--
+      激活页的分步说明。
+
+      为什么需要这一批：这一页原先只有一个会变字的按钮（"无线调试配对" →
+      "通过无线调试激活"），用户看不出它其实是**两步**，也看不出点下去会发生什么
+      （会弹一条通知要配对码）。配上「下一步该做什么」的说明后，
+      才和原版 Shizuku 的激活流程一样清楚。
+    -->
+    <string name="activation_way_wireless">Way 1 · Wireless debugging (no computer needed)</string>
+    <string name="activation_way_adb">Way 2 · Run one command from a computer</string>
+    <string name="activation_step_pair">Step 1 · Pair</string>
+    <string name="activation_step_activate">Step 2 · Activate</string>
+    <string name="activation_paired">Paired</string>
+    <string name="activation_not_paired">Not paired</string>
+    <string name="activation_pair_action">Pair now</string>
+    <string name="activation_pair_hint">Tapping this shows a notification asking for the pairing code. The code is on the system wireless-debugging screen.</string>
+    <string name="activation_pair_done">Paired. Step 2 can run now.</string>
+    <string name="activation_adb_summary">Run it once from a computer. After that the built-in server keeps running without one.</string>
+    <string name="activation_busy">Working…</string>
 </resources>
