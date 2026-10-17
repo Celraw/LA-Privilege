@@ -564,30 +564,25 @@ object CommandGuard {
         refreshTrustedFromSharedFile()
 
         /*
-         * 受保护包只需要算一次：下面三条规则（危险命令的通知对象、篡改、目标匹配）都用它。
+         * 受保护包只需要算一次：下面两条规则（篡改、目标匹配）都用它。
          * 原先在篡改分支里现算，现在提到前面，避免每条命令重复计算集合。
          */
         val protectedNow = effectiveProtected()
 
         /*
-         * 危险命令：命中即拦，**不看目标**。
+         * 这里原先还有一条「危险命令」规则（写分区 / mkfs / remount rw / rm /system /
+         * setenforce，后来又扩到 pm install / dpm set-device-owner 等），**已整体移除**：
          *
-         * 与下面的"篡改"规则分开是有意的：
-         *   · 篡改 = 有人在动**我们**（针对我们）；
-         *   · 危险 = 这条命令本身就能把设备搞坏（写分区、格式化、关 SELinux）。
-         * 后者一次就够变砖，所以不做目标判断。
+         *   · 本模块的常规后端是 ADB shell(uid 2000)。root 专属的命令它根本执行不了，
+         *     拦了也是白拦 —— 系统自己就会拒绝；
+         *   · 而扩到 shell 真能执行的动作（装包、改设备所有者）之后，副作用是整个通道
+         *     对正常工具失去价值：安装器不能装 APK、模块管理器不能装模块、应用管理器
+         *     不能动应用。用户的原话："做了之后 Shell 没有用了"。
+         *
+         * 保留的拦截只针对**误伤面可控**的两类：
+         *   1. 冻结/停用**系统应用**（见下一条，保护的是设备本身）；
+         *   2. 动**我们自己的**安全状态（篡改规则）。
          */
-        if (CommandPolicy.isDangerousCommand(full)) {
-            val reason = "命令被拦截：包含危险操作（写分区/格式化/改系统分区为可写/关 SELinux）" +
-                "（调用方 ${caller ?: "uid=$uid"}）"
-            Log.w(TAG, DENY_PREFIX + reason + " cmd=" + full.take(300))
-            CommandAudit.record("guard", uid, caller, full, "BLOCKED(dangerous)")
-            BlockedEventNotifier.notify(
-                target = protectedNow.firstOrNull() ?: effectiveProtected().firstOrNull().orEmpty(),
-                command = full, uid = uid, caller = caller,
-            )
-            throw SecurityException(DENY_PREFIX + reason)
-        }
 
         /*
          * 冻结/停用**系统应用**：拦。
