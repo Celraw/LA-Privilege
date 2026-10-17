@@ -282,7 +282,6 @@ class SuperUserViewModel(
 
     private fun buildGroups(
         apps: List<AppInfo>,
-        umount: (Int) -> Boolean = { PrivilegeApi.uidShouldUmount(it) },
     ): List<GroupedApps> {
         val collator = Collator.getInstance(Locale.getDefault())
         val comparator = compareBy<AppInfo> {
@@ -295,7 +294,6 @@ class SuperUserViewModel(
         return apps.groupBy { it.uid }.map { (uid, list) ->
             val sorted = list.sortedWith(comparator)
             val primary = pickPrimary(sorted)
-            val shouldUmount = umount(uid)
             val ownerName = if (sorted.size > 1) ownerNameForUid(uid, sorted) else null
 
             GroupedApps(
@@ -311,7 +309,6 @@ class SuperUserViewModel(
                         if (profile.allowDhizuku) add(PrivilegeBackend.DHIZUKU)
                     }
                 },
-                shouldUmount = shouldUmount,
                 ownerName = ownerName
             )
         }
@@ -352,8 +349,7 @@ class SuperUserViewModel(
                     // reveal the entries this screen deliberately hides.
                     val visibleApps = filterApps(newApps)
                     val cached = buildCachedGroups(visibleApps)
-                    val umountByUid = cached.associate { it.uid to it.shouldUmount }
-                    cached to buildGroups(visibleApps) { umountByUid[it] ?: PrivilegeApi.uidShouldUmount(it) }
+                    cached to buildGroups(visibleApps)
                 }
 
                 // Update cache for static method
@@ -388,16 +384,13 @@ class SuperUserViewModel(
                 val (cachedGroups, grouped) = withContext(Dispatchers.IO) {
                     val visibleApps = filterApps(updatedApps)
                     val cached = buildCachedGroups(visibleApps)
-                    val umountByUid = cached.associate { it.uid to it.shouldUmount }
-                    val visible = buildGroups(visibleApps) {
-                        umountByUid[it] ?: PrivilegeApi.uidShouldUmount(it)
-                    }
+                    val visible = buildGroups(visibleApps)
                     val result = if (resort) {
                         visible
                     } else {
                         val byUid = visible.associateBy { it.uid }
                         _uiState.value.groupedApps.map { group ->
-                            byUid[group.uid] ?: group.copy(shouldUmount = PrivilegeApi.uidShouldUmount(group.uid))
+                            byUid[group.uid] ?: group
                         }
                     }
                     cached to result

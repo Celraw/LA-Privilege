@@ -80,9 +80,8 @@ import com.latools.privilege.ui.screen.executemoduleaction.ExecuteModuleActionSc
 import com.latools.privilege.ui.screen.flash.FlashScreen
 import com.latools.privilege.ui.screen.home.HomePager
 import com.latools.privilege.ui.screen.install.InstallScreen
+import com.latools.privilege.ui.screen.logs.LogScreen
 import com.latools.privilege.ui.screen.module.ModulePager
-import com.latools.privilege.ui.screen.modulerepo.ModuleRepoDetailScreen
-import com.latools.privilege.ui.screen.modulerepo.ModuleRepoScreen
 import com.latools.privilege.ui.screen.settings.SettingPager
 import com.latools.privilege.ui.screen.superuser.SuperUserPager
 import com.latools.privilege.ui.theme.PrivilegeTheme
@@ -201,9 +200,11 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
+                            entry<Route.Logs>(swipeDismiss = swipeDismiss) { LogScreen() }
                             entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> AppProfileScreen(key.uid) }
-                            entry<Route.ModuleRepo>(swipeDismiss = swipeDismiss) { ModuleRepoScreen() }
-                            entry<Route.ModuleRepoDetail>(swipeDismiss = swipeDismiss) { key -> ModuleRepoDetailScreen(key.module) }
+                            // 在线插件市场（Route.ModuleRepo / ModuleRepoDetail）已移除，
+                            // 理由见 Routes.kt 里那段注释：它连的是 KernelSU 官方市场，
+                            // 而本模块只走 Shizuku/Dhizuku，插件从本地文件安装。
                             entry<Route.Install>(swipeDismiss = swipeDismiss) { InstallScreen() }
                             entry<Route.Flash>(swipeDismiss = swipeDismiss) { key -> FlashScreen(key.flashIt) }
                             entry<Route.ExecuteModuleAction>(swipeDismiss = swipeDismiss) { key ->

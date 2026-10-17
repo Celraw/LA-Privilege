@@ -62,6 +62,37 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         DdmHandleAppName.setAppName("shizuku_server", 0);
         RishConfig.setLibraryPath(System.getProperty("shizuku.library.path"));
 
+        /*
+         * === 两个防护守卫的初始化（本项目新增，非 Shizuku 上游）===
+         *
+         * 必须在这里做：服务端由 app_process 启动，**没有 Context**，
+         * 所以它拿不到自己的包名 —— 只能从 ServerConstants 这个编译期常量注入。
+         * 放到构造函数里也行，但放这里更早，且与 main 里的进程级设置放在一起更清楚。
+         *
+         * 失败不阻断启动：守卫内部会保持 enabled=false 并打警告，
+         * 这样"守卫没生效"是可观测的，而不是让服务端起不来（那会让整个模块不可用）。
+         */
+        try {
+            com.latools.privilege.server.SignatureGuard.INSTANCE.init(MANAGER_APPLICATION_ID);
+
+            /*
+             * 受保护包名 = 本模块自己 + 工具箱。
+             *
+             * **两个都必须保护**：
+             *   · 模块自己 —— 它一旦被强停，所有防护同时失效；
+             *   · 工具箱   —— 用户要防的就是"病毒删掉/停掉工具箱"这件事。
+             *
+             * 写死而不是让应用注册，是因为受保护名单如果可写，闸门就交给调用方了：
+             * 攻击者只要先把自己从名单里摘掉，拦截就形同虚设。
+             * 代价是换工具箱包名要重新编译模块 —— 这是有意接受的。
+             */
+            com.latools.privilege.server.CommandGuard.INSTANCE.init(
+                    MANAGER_APPLICATION_ID,
+                    java.util.Collections.singleton(ServerConstants.TOOLBOX_APPLICATION_ID));
+        } catch (Throwable e) {
+            LOGGER.w(e, "init guards");
+        }
+
         Looper.prepareMainLooper();
         new ShizukuService();
         Looper.loop();
@@ -147,26 +178,37 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         return UserHandleCompat.getAppId(callingUid) == managerAppId;
     }
 
-    private int checkCallingPermission() {
-        try {
-            return ActivityManagerApis.checkPermission(ServerConstants.PERMISSION,
-                    Binder.getCallingPid(),
-                    Binder.getCallingUid());
-        } catch (Throwable tr) {
-            LOGGER.w(tr, "checkCallingPermission");
-            return PackageManager.PERMISSION_DENIED;
-        }
-    }
+    /*
+     * 这里原本有一个 private int checkCallingPermission()，用
+     * ActivityManagerApis.checkPermission(PERMISSION, pid, uid) 查"调用方是否持有
+     * API_V23 运行时权限"。它只被下面那条捷径使用；捷径删除后它就是死代码，
+     * 一并删掉 —— 留着它会诱使后来的人再把权限查询接回授权判定里。
+     */
 
     @Override
     public boolean checkCallerPermission(String func, int callingUid, int callingPid, @Nullable ClientRecord clientRecord) {
-        if (UserHandleCompat.getAppId(callingUid) == managerAppId) {
-            return true;
-        }
-        if (clientRecord == null && checkCallingPermission() == PackageManager.PERMISSION_GRANTED) {
-            return true;
-        }
-        return false;
+        /*
+         * 只有本模块自己（manager 包）在这里短路放行。
+         *
+         * ⚠️ 这里原本还有一条上游的捷径：
+         *
+         *     if (clientRecord == null && checkCallingPermission() == PERMISSION_GRANTED) return true;
+         *
+         * 它把"持有 moe.shizuku.manager.permission.API_V23"直接当成授权。上游能这么做，
+         * 是因为那个权限是 dangerous —— 拿到它就一定经过了一次用户同意。
+         * 但本仓库曾把它声明成 normal（安装即授予、无任何交互），那条捷径于是变成
+         * "任何应用加一行 uses-permission 就能零交互拿到 shell"。
+         *
+         * 即便权限级别已经改回 dangerous，这条捷径仍然把"装了客户端"和"交出 shell"
+         * 绑在同一个开关上：用户点的可能只是系统弹窗里的一个"允许"，而弹窗并不会
+         * 告诉他这等于交出 shell。所以捷径删除，判定收紧成一句话：
+         *
+         *     只有"已附着客户端 + 授权记录里批准过"才放行。
+         *
+         * 家族应用的默认高权限同样走记录（由 FamilyPolicy 物化成 FLAG_ALLOWED），
+         * 所以这里不需要再加签名分支 —— 授权只有一个来源，不存在两套真相。
+         */
+        return UserHandleCompat.getAppId(callingUid) == managerAppId;
     }
 
     @Override
@@ -304,6 +346,23 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             return;
         }
 
+        /*
+         * 只有"确实在等待中的客户端"才能被写决定。
+         *
+         * 这一步防的是"导出的授权界面被外部应用驱动"：ShizukuPermissionActivity 必须
+         * 导出（未修改的客户端要靠它弹出授权页），而它把 intent 里的 uid/pid/requestCode
+         * 原样送到这里。不做校验的话，任何应用都能拿别人的（或随便编的）uid 走一遍，
+         * 把 configManager 写成 FLAG_ALLOWED，或者写成 FLAG_DENIED —— 后者等于替人拒权。
+         *
+         * 判定用 clientManager.findClient()：requestPermission() 的入口本来就要求
+         * 调用方已是附着客户端（requireClient），所以**合法**请求在这里必然查得到。
+         */
+        if (clientManager.findClient(requestUid, requestPid) == null) {
+            LOGGER.w("dispatchPermissionConfirmationResult: uid=%d pid=%d is not an attached client; ignoring",
+                    requestUid, requestPid);
+            return;
+        }
+
         boolean allowed = data.getBoolean(REQUEST_PERMISSION_REPLY_ALLOWED);
         boolean onetime = data.getBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME);
 
@@ -338,10 +397,19 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 }
 
                 int deviceId = 0;//Context.DEVICE_ID_DEFAULT
-                if (allowed) {
-                    PermissionManagerApis.grantRuntimePermission(packageName, PERMISSION, userId);
-                } else {
-                    PermissionManagerApis.revokeRuntimePermission(packageName, PERMISSION, userId);
+                // 同 updateFlagsForUid 的处理：运行时权限失败（典型原因是签名不符，
+                // 见 AndroidManifest 把 API_V23 定为 signature 级别）不应中断流程。
+                // 这里上面已经写过 configManager，所以吞掉异常只是少一个"顺带授予"，
+                // 不影响授权记录本身。
+                try {
+                    if (allowed) {
+                        PermissionManagerApis.grantRuntimePermission(packageName, PERMISSION, userId);
+                    } else {
+                        PermissionManagerApis.revokeRuntimePermission(packageName, PERMISSION, userId);
+                    }
+                } catch (Throwable e) {
+                    LOGGER.w(e, "runtime permission %s for %s (allowed=%s) -- continuing",
+                            PERMISSION, packageName, Boolean.toString(allowed));
                 }
             }
         }
@@ -353,23 +421,19 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             return entry.flags & mask;
         }
 
-        if (allowRuntimePermission && (mask & ConfigManager.MASK_PERMISSION) != 0) {
-            int userId = UserHandleCompat.getUserId(uid);
-            for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
-                PackageInfo pi = PackageManagerApis.getPackageInfoNoThrow(packageName, PackageManager.GET_PERMISSIONS, userId);
-                if (pi == null || pi.requestedPermissions == null || !ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                    continue;
-                }
-
-                try {
-                    if (PermissionManagerApis.checkPermission(PERMISSION, uid) == PackageManager.PERMISSION_GRANTED) {
-                        return ConfigManager.FLAG_ALLOWED;
-                    }
-                } catch (Throwable e) {
-                    LOGGER.w("getFlagsForUid");
-                }
-            }
-        }
+        /*
+         * 记录里没有 = **没被批准过**。
+         *
+         * 上游在这里还会看一眼"该应用是否持有 API_V23 运行时权限"，持有就返回
+         * FLAG_ALLOWED。本模块刻意不要这条：
+         *
+         *   · 授权只有一个来源 —— 本模块 UI（或家族默认策略，由 FamilyPolicy 物化
+         *     成同样的记录）批准过。这样"谁被授权了"只有一个地方能回答，
+         *     不会出现"记录说没有、权限说有了"的两套真相；
+         *   · 这条回退与 normal 级别叠加时，正是"零交互拿 shell"漏洞的另一半。
+         *
+         * allowRuntimePermission 参数保留只为不改变调用方签名，当前**一律忽略**。
+         */
         return 0;
     }
 
@@ -413,10 +477,37 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 }
 
                 int deviceId = 0;//Context.DEVICE_ID_DEFAULT
-                if (allowed) {
-                    PermissionManagerApis.grantRuntimePermission(packageName, PERMISSION, userId);
-                } else {
-                    PermissionManagerApis.revokeRuntimePermission(packageName, PERMISSION, userId);
+                //
+                // === 运行时权限是"尽力而为"，不能让它中断授权记录（本项目修复）===
+                //
+                // 原实现直接调用 grantRuntimePermission，异常会一路抛到 IPC 边界，
+                // 于是下面那句 configManager.update(...) **永远执行不到** ——
+                // 授权记录写不进去，客户端 updateFlagsForUid() 收到 SecurityException，
+                // 界面统一显示"更新 App Profile 失败"。
+                //
+                // 什么时候会抛：本模块把 API_V23 定义为 protectionLevel="signature"
+                // （见 AndroidManifest），于是对**不同签名**的应用，
+                // grantRuntimePermission 必然失败：
+                //
+                //   SecurityException: Permission moe.shizuku.manager.permission.API_V23
+                //     requested by package com.youlong.tool is not ALLOWED
+                //
+                // 这是**预期行为**而不是故障：那个应用本来就不该获得特权
+                // （服务端另有 SignatureGuard 做同样的判定）。
+                // 所以这里吞掉异常继续走，让"用户点了授权"这件事仍然被如实记录，
+                // 由上层去展示"签名不符、无法使用"——而不是笼统地报更新失败。
+                //
+                // revokeRuntimePermission 同样处理：撤销时权限可能本就没授予过。
+                try {
+                    if (allowed) {
+                        PermissionManagerApis.grantRuntimePermission(packageName, PERMISSION, userId);
+                    } else {
+                        PermissionManagerApis.revokeRuntimePermission(packageName, PERMISSION, userId);
+                    }
+                } catch (Throwable e) {
+                    LOGGER.w(e, "runtime permission %s for %s (allowed=%s) -- continuing, "
+                            + "the grant record below is what actually decides access",
+                            PERMISSION, packageName, Boolean.toString(allowed));
                 }
 
                 // TODO kill user service using

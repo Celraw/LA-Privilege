@@ -478,10 +478,11 @@ private fun GroupItem(
     val otherFg = colorScheme.onTertiary
 
     val userId = group.uid / 100000
-    val tags = remember(group.grantedBackends, group.shouldUmount, group.anyCustom, userId) {
+    // 注意：这里原先还有一个 UMOUNT 标签，条件是 group.shouldUmount。
+    // 该标志在 Shizuku/Dhizuku 路径下恒为 false，标签从未显示过，已随字段一起删除。
+    val tags = remember(group.grantedBackends, group.anyCustom, userId) {
         buildList {
             group.grantedBackends.forEach { add(StatusMeta(it.displayName, bg, fg)) }
-            if (group.shouldUmount) add(StatusMeta("UMOUNT", umountBg, umountFg))
             if (group.anyCustom) add(StatusMeta("CUSTOM", customBg, customFg))
             if (userId != 0) add(StatusMeta("USER $userId", otherBg, otherFg))
         }

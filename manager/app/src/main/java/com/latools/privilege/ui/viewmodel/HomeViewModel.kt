@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.latools.privilege.PrivilegeApi
+import com.latools.privilege.privilege.KeepAliveManager
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilegeApp
 import com.latools.privilege.ui.screen.home.HomeUiState
@@ -33,17 +34,38 @@ class HomeViewModel : ViewModel() {
     }
 
     private fun buildState(): HomeUiState {
-        val isManager = PrivilegeApi.isManager
         val privilegeStatus = PrivilegeManager.status.value
-        val ksuVersion = if (isManager) PrivilegeApi.version else null
         val managerVersion = getManagerVersion(privilegeApp)
 
         return HomeUiState(
-            ksuVersion = ksuVersion,
+            /*
+             * 这里不再有 ksuVersion / kernelVersion 两个字段。
+             *
+             * 首页原先拿 `ksuVersion != null` 当"已激活"的判据，并展示内核版本。
+             * 但本模块只走 Shizuku / Dhizuku，两个后端都在用户态 —— 没有任何东西
+             * 跑在内核里，也就没有"内核版本够不够"这回事。留着一个永远问不出答案的
+             * 判据，只会让用户以为还得去配内核模块。
+             *
+             * 现在唯一的状态来源是 PrivilegeManager 真实的连接状态。
+             */
             activeBackend = privilegeStatus.activeBackend,
             backendUid = privilegeStatus.uid,
+            backendVersion = privilegeStatus.backendVersion,
+            shizukuInstalled = privilegeStatus.shizukuInstalled,
+            shizukuRunning = privilegeStatus.shizukuRunning,
+            shizukuGranted = privilegeStatus.shizukuGranted,
+            dhizukuAvailable = privilegeStatus.dhizukuAvailable,
+            dhizukuGranted = privilegeStatus.dhizukuGranted,
+            grantedAppCount = PrivilegeApi.getSuperuserCount(),
+            /*
+             * 看护报的是 uid 2000 的 shell 看护（KeepAliveManager）有没有被下发成功。
+             *
+             * 刻意不报应用内的双进程互拉（KeepAliveGuardService）：那一层只能在
+             * 同一 uid 内互拉，扛不住真正的 `am force-stop`；只有 shell 看护能把它
+             * 拉回来。所以它才是"看护真的在保护我"的证据，报另一层等于把话说满。
+             */
+            keepAliveRunning = runCatching { KeepAliveManager.isRunning }.getOrDefault(false),
             systemInfo = SystemInfo(
-                kernelVersion = Os.uname().release,
                 managerVersion = "${managerVersion.versionName} (${managerVersion.versionCode}-${PrivilegeApi.managerUAPIVersion})",
                 deviceModel = resolveDeviceName(),
                 fingerprint = Build.FINGERPRINT,

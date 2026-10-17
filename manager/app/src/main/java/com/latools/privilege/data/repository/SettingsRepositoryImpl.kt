@@ -7,24 +7,20 @@ import android.util.Log
 import androidx.core.content.edit
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.latools.privilege.PrivilegeApi
-import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilegeApp
 import com.latools.privilege.ui.UiMode
-import com.latools.privilege.ui.screen.modulerepo.RepoSort
-import com.latools.privilege.ui.util.execKsud
-import com.latools.privilege.ui.util.getFeaturePersistValue
-import com.latools.privilege.ui.util.getFeatureStatus
 import java.security.SecureRandom
 
+/** SharedPreferences 文件名 —— 整个模块的设置都存这一个文件。 */
 private const val SETTINGS_PREFS = "settings"
-private const val KEY_USE_SOFT_REBOOT = "soft_reboot"
 
-/** Prefer soft reboot: always in jailbreak mode, or when the setting is enabled. */
-fun isSoftRebootPreferred(): Boolean =
-    PrivilegeApi.isLateLoadMode || privilegeApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
-        .getBoolean(KEY_USE_SOFT_REBOOT, false)
-
+/*
+ * 这里原先还有 `isSoftRebootPreferred()` 与 `KEY_USE_SOFT_REBOOT`。
+ *
+ * 它用来决定"装完模块后是软重启还是硬重启"，而本模块装的是 **AxManager 插件** ——
+ * 插件装完**不需要重启**（`AxModuleManager.install` 只是把文件铺好并跑 customize 脚本）。
+ * 那个函数删掉 `useSoftReboot` 设置项之后就再没有调用方，因此一并删除。
+ */
 class SettingsRepositoryImpl : SettingsRepository {
 
     private companion object {
@@ -120,9 +116,11 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getBoolean("module_sort_action_first", false)
         set(value) = prefs.edit { putBoolean("module_sort_action_first", value) }
 
-    override var moduleRepoSortOrder: Int
-        get() = prefs.getInt("module_repo_sort_order", RepoSort.UPDATED.ordinal)
-        set(value) = prefs.edit { putInt("module_repo_sort_order", value) }
+    /*
+     * 这里原有 `moduleRepoSortOrder`（在线插件市场的排序方式）。
+     * 市场已整体移除（见 Routes.kt 的说明），它唯一的读取方也没了，故一并删除。
+     * 顺带解决了 `RepoSort` 这个枚举的引用 —— 那个类型随市场页面一起被删掉了。
+     */
 
     override var superuserShowSystemApps: Boolean
         get() = prefs.getBoolean("show_system_apps", false)
@@ -136,24 +134,7 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getInt("superuser_sort_option", 0)
         set(value) = prefs.edit { putInt("superuser_sort_option", value) }
 
-    override var suLogFilters: Set<String>?
-        get() = prefs.getStringSet("sulog_filters", null)?.toSet()
-        set(filters) = prefs.edit { putStringSet("sulog_filters", filters) }
-
-    override var autoJailbreak: Boolean
-        get() = prefs.getBoolean("auto_jailbreak", false)
-        set(value) {
-            // Late-load ("jailbreak") no longer exists; the flag is kept so old
-            // preferences keep loading, but nothing is scheduled.
-            prefs.edit {
-                putBoolean("auto_jailbreak", value)
-            }
-        }
-
-    override var useSoftReboot: Boolean
-        get() = prefs.getBoolean(KEY_USE_SOFT_REBOOT, false)
-        set(value) = prefs.edit { putBoolean(KEY_USE_SOFT_REBOOT, value) }
-
+    // suLogFilters / autoJailbreak / useSoftReboot 三个属性已删除（详见文件末尾的说明）
     override val intentToken: String
         get() {
         val existing = prefs.getString(INTENT_TOKEN_KEY, null)
@@ -164,55 +145,25 @@ class SettingsRepositoryImpl : SettingsRepository {
         return token
     }
 
-    override suspend fun getSuCompatStatus(): String = getFeatureStatus("su_compat")
-
-    override suspend fun getSuCompatPersistValue(): Long? = getFeaturePersistValue("su_compat")
-
-    override fun isSuEnabled(): Boolean = PrivilegeApi.isSuEnabled()
-
-    override fun setSuEnabled(enabled: Boolean): Boolean = PrivilegeApi.setSuEnabled(enabled)
-
-    override fun setSuCompatModePref(mode: Int) = prefs.edit { putInt("su_compat_mode", mode) }
-
-    override fun getSuCompatModePref(): Int = prefs.getInt("su_compat_mode", 0)
-
-    override suspend fun getKernelUmountStatus(): String = getFeatureStatus("kernel_umount")
-
-    override fun isKernelUmountEnabled(): Boolean = PrivilegeApi.isKernelUmountEnabled()
-
-    override fun setKernelUmountEnabled(enabled: Boolean): Boolean = PrivilegeApi.setKernelUmountEnabled(enabled)
-
-    override suspend fun getSelinuxHideStatus(): String = getFeatureStatus("selinux_hide")
-
-    override fun isSelinuxHideEnabled(): Boolean = PrivilegeApi.isSelinuxHideEnabled()
-
-    override fun setSelinuxHideEnabled(enabled: Boolean): Int = PrivilegeApi.setSelinuxHideEnabled(enabled)
-
-    override suspend fun getSulogStatus(): String = getFeatureStatus("sulog")
-
-    override suspend fun getSulogPersistValue(): Long? = getFeaturePersistValue("sulog")
-
-    override fun setSulogEnabled(enabled: Boolean): Boolean = execKsud("feature set sulog ${if (enabled) 1 else 0}", true)
-
-    override suspend fun getAdbRootStatus(): String = getFeatureStatus("adb_root")
-
-    override suspend fun getAdbRootPersistValue(): Long? = getFeaturePersistValue("adb_root")
-
-    override fun setAdbRootEnabled(enabled: Boolean): Boolean =
-        if (execKsud("feature set adb_root ${if (enabled) 1 else 0}", true)) {
-            PrivilegeManager.exec("setprop ctl.restart adbd")
-            true
-        } else {
-            false
-        }
-
-    override fun isDefaultUmountModules(): Boolean = PrivilegeApi.isDefaultUmountModules()
-
-    override fun setDefaultUmountModules(enabled: Boolean): Boolean = PrivilegeApi.setDefaultUmountModules(enabled)
-
-    override fun isLkmMode(): Boolean = PrivilegeApi.isLkmMode
-
-    override fun execKsudFeatureSave() {
-        execKsud("feature save", true)
-    }
+    /*
+     * ─────────────────────────────────────────────────────────────────────
+     *  以下是本次删除的 KernelSU 专属设置实现（连同接口声明一起删）：
+     *
+     *    suLogFilters / autoJailbreak / useSoftReboot（属性）
+     *    getSuCompatStatus / getSuCompatPersistValue / isSuEnabled / setSuEnabled /
+     *    setSuCompatModePref / getSuCompatModePref
+     *    getKernelUmountStatus / isKernelUmountEnabled / setKernelUmountEnabled
+     *    getSelinuxHideStatus / isSelinuxHideEnabled / setSelinuxHideEnabled
+     *    getSulogStatus / getSulogPersistValue / setSulogEnabled
+     *    getAdbRootStatus / getAdbRootPersistValue / setAdbRootEnabled
+     *    isDefaultUmountModules / setDefaultUmountModules / isLkmMode / execKsudFeatureSave
+     *
+     * 它们全都是"把内核特性开关存进 SharedPreferences"的壳：本模块没有内核模块、
+     * 没有 ksud、不碰 SELinux 策略、也不给 adbd 提权，所以这些开关**不影响任何行为**。
+     * 逐个 grep 确认零调用方后整批删除（此前它们只在接口/实现/PrivilegeApi 之间转发）。
+     *
+     * 保留 `intentToken`：它是**真正在用**的（[PrivilegeService] 用它校验请求来源），
+     * 与内核无关，只是恰好住在这个文件里。
+     * ─────────────────────────────────────────────────────────────────────
+     */
 }

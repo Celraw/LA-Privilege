@@ -1,5 +1,6 @@
 package rikka.shizuku.server;
 
+import android.content.ComponentName;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -239,6 +240,42 @@ public abstract class Service<
         } else {
             callingApiVersion = clientRecord.apiVersion;
         }
+
+        /*
+         * === 签名白名单闸门（本项目新增，非 Shizuku 上游）===
+         *
+         * 为什么闸门放在这里、而不是只在命令执行处：
+         *
+         * `enforceCallingPermission()` 对 uid 2000 有短路（见其实现），
+         * 而 UserService 进程本身就是 uid 2000。所以一个恶意应用只要拿到
+         * 任意一个 UserService，就能在 uid 2000 里执行自己的代码，
+         * 再用那个身份调用 newProcess() 而完全不被检查。
+         *
+         * 因此**真正的关口是"谁能申请 UserService"**：
+         * 只有与本模块同签名的应用才能让服务端为其加载并启动一个 shell 身份的进程。
+         *
+         * 上面那句 enforceCallingPermission 是 Shizuku 原有的运行时权限检查
+         * （用户在本模块界面上授予的授权列表），这里是它之上的**第二道**、
+         * 更严格的检查：即使某个应用骗到了用户授权，签名不符依然进不来。
+         */
+        String servicePackage = null;
+        try {
+            ComponentName component = options != null
+                    ? options.getParcelable(ShizukuApiConstants.USER_SERVICE_ARG_COMPONENT)
+                    : null;
+            if (component != null) {
+                servicePackage = component.getPackageName();
+            }
+        } catch (Throwable e) {
+            LOGGER.w(e, "cannot read user service component");
+        }
+        if (servicePackage == null) {
+            throw new SecurityException(
+                    "Privilege Denial: 用户服务缺少组件信息（无法校验签名），已拒绝");
+        }
+        com.latools.privilege.server.SignatureGuard.INSTANCE
+                .checkUserServiceCaller(callingUid, servicePackage);
+
         return userServiceManager.addUserService(conn, options, callingApiVersion);
     }
 
@@ -306,6 +343,20 @@ public abstract class Service<
     @Override
     public final IRemoteProcess newProcess(String[] cmd, String[] env, String dir) {
         enforceCallingPermission("newProcess");
+
+        /*
+         * === 命令拦截闸门（本项目新增，非 Shizuku 上游）===
+         *
+         * 拦下"通过本模块强停/停用/卸载受保护应用"的命令。
+         *
+         * 位置很关键：必须在 enforceCallingPermission 之后（先确认调用方身份）、
+         * 但在 Runtime.exec 之前（否则命令已经发出去了）。
+         *
+         * ⚠️ 这道闸门是**第二道**。真正的第一道是 addUserService 里的签名白名单 ——
+         * 因为恶意应用可以申请一个 UserService（自己的代码跑在 uid 2000 里），
+         * 在那个进程里直接 exec，完全不经过这里。两道一起才成立。
+         */
+        com.latools.privilege.server.CommandGuard.INSTANCE.check(cmd);
 
         LOGGER.d("newProcess: uid=%d, cmd=%s, env=%s, dir=%s", Binder.getCallingUid(), Arrays.toString(cmd), Arrays.toString(env), dir);
 

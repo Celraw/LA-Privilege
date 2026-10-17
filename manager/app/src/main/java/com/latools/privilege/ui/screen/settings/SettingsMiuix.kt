@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.DisplaySettings
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
@@ -193,6 +194,20 @@ fun SettingPagerMiuix(
                             show = showSendLogDialog.value,
                             onDismissRequest = { showSendLogDialog.value = false },
                             loadingDialog = loadingDialog
+                        )
+                        val rish = stringResource(id = R.string.settings_rish)
+                        ArrowPreference(
+                            title = rish,
+                            summary = stringResource(id = R.string.settings_rish_summary),
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.Build,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = rish,
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            onClick = actions.onDeployRish,
                         )
                         val about = stringResource(id = R.string.about)
                         ArrowPreference(

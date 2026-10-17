@@ -7,7 +7,7 @@ import com.latools.privilege.data.model.ModuleUpdateInfo
 import com.latools.privilege.privilegeApp
 import com.latools.privilege.ui.util.isNetworkAvailable
 import com.latools.privilege.ui.util.listModules
-import com.latools.privilege.ui.util.module.sanitizeVersionString
+import com.latools.privilege.ui.util.sanitizeVersionString
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject

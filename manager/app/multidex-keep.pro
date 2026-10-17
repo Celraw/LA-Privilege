@@ -11,3 +11,8 @@
 -keep class rikka.sui.** { *; }
 -keep class rikka.rish.** { *; }
 -keep class rikka.hidden.** { *; }
+
+# rish 的客户端侧入口：终端进程用 app_process + CLASSPATH=<本 APK> 启动它，
+# 只读得到**主 dex**。它同时还要在那里被 BaseDexClassLoader 按类名加载，
+# 所以必须钉在主 dex 里。
+-keep class moe.shizuku.manager.shell.** { *; }

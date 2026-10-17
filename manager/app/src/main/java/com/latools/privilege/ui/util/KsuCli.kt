@@ -5,11 +5,9 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Environment
-import android.os.Parcelable
 import android.provider.OpenableColumns
 import android.util.Log
 import kotlinx.coroutines.runBlocking
-import kotlinx.parcelize.Parcelize
 import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.module.AxModuleManager
 import com.latools.privilege.privilege.PrivilegeManager
@@ -44,15 +42,15 @@ fun rootAvailable(): Boolean = PrivilegeManager.status.value.connected
 /** Run a raw shell command through the active backend. */
 fun execCommand(command: String): ShellResult = PrivilegeManager.exec(command)
 
-/**
- * Legacy entry point: callers pass a ksud sub-command such as
- * `feature set sulog 1`. There is no ksud anymore, so this just reports
- * whether the backend accepted a command.
+/*
+ * 这里原先还有 `execKsud(args, newShell, globalMnt)` —— 转发 ksud 子命令的遗留入口。
+ *
+ * 它的实现只是 `Log.i(...); return connected`（**什么都不做**，只回报后端是否连着），
+ * 因为本模块没有 ksud 守护进程。逐个 grep 确认零调用方后删除。
+ *
+ * 保留一个"永远不做事的转发函数"比没有更危险：调用方会以为命令真的执行了 ——
+ * 对提权模块来说，这正是最不该出现的一类误解。
  */
-fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false): Boolean {
-    Log.i(TAG, "execKsud($args) is a no-op in the Shizuku/Dhizuku backend")
-    return PrivilegeManager.status.value.connected
-}
 
 fun Uri.getFileName(context: Context): String? {
     var fileName: String? = null
@@ -158,64 +156,26 @@ fun runModuleAction(
     result.isSuccess
 }
 
-// ---- boot image operations (no longer supported) ---------------------------
-
-@Parcelize
-sealed class LkmSelection : Parcelable {
-    @Parcelize
-    data class LkmUri(val uri: Uri) : LkmSelection()
-
-    @Parcelize
-    data class KmiString(val value: String) : LkmSelection()
-
-    @Parcelize
-    data object KmiNone : LkmSelection()
-}
-
-private fun unsupported(): FlashResult {
-    val message = "本版本不再支持内核/引导镜像刷写（已移除 Root 能力）"
-    Log.i(TAG, message)
-    return FlashResult(-1, message, false)
-}
-
-fun restoreBoot(onStdout: (String) -> Unit, onStderr: (String) -> Unit): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
-fun uninstallPermanently(onStdout: (String) -> Unit, onStderr: (String) -> Unit): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
-fun installBoot(
-    bootUri: Uri?,
-    lkm: LkmSelection,
-    ota: Boolean,
-    partition: String?,
-    allowShell: Boolean,
-    enableAdb: Boolean,
-    forceBackup: Boolean,
-    onStdout: (String) -> Unit,
-    onStderr: (String) -> Unit,
-): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
-
-fun downloadBoot(
-    url: String,
-    partition: String,
-    lkm: LkmSelection,
-    allowShell: Boolean,
-    enableAdb: Boolean,
-    forceBackup: Boolean,
-    onStdout: (String) -> Unit,
-    onStderr: (String) -> Unit,
-): FlashResult {
-    onStderr(unsupported().err)
-    return unsupported()
-}
+// ---- boot image operations: 已全部移除 -------------------------------------
+/*
+ * 这里原先有一整套「刷写内核 / 引导镜像」的 API：
+ *
+ *     LkmSelection（LkmUri / KmiString / KmiNone）、restoreBoot、uninstallPermanently、
+ *     installBoot、downloadBoot —— 以及私有的 unsupported() 占位实现
+ *
+ * 它们在本版本里**全部是空壳**（每个都是 `onStderr(unsupported().err); return unsupported()`），
+ * 因为内核算法的前提是往 boot 分区写东西，而本模块只走 Shizuku / Dhizuku：
+ * shell(uid 2000) **没有权限写 boot 分区**，这条路径从原理上就不可能成立。
+ *
+ * 逐个核对后确认**零调用方**（全仓 grep：installBoot / downloadBoot / restoreBoot /
+ * uninstallPermanently 只出现在各自的定义处），所以整块删除，而不是留一堆
+ * "声明了但永远返回失败"的函数 —— 那种代码最容易被后来人当成可用功能去调用，
+ * 然后在真机上得到一个没有任何解释的失败。
+ *
+ * ⚠️ 注意 `flashModule` **没有**一起删：它虽然也在本文件里，但已经被改造成
+ * 走 `AxModuleManager.install()` 装 **AxManager 插件**（不是内核模块），
+ * 是插件安装的正经入口，仍在使用（见 FlashUtils.kt）。
+ */
 
 // ---- device control --------------------------------------------------------
 
@@ -247,33 +207,29 @@ fun restartApp(packageName: String, userId: Int? = null) {
     launchApp(packageName, userId)
 }
 
-// ---- legacy feature probes -------------------------------------------------
-
-suspend fun getFeatureStatus(feature: String): String = ""
-
-suspend fun getFeaturePersistValue(feature: String): Long? = null
-
-fun isSepolicyValid(rules: String?): Boolean = true
-
-fun getSepolicy(pkg: String): String = ""
-
-fun setSepolicy(pkg: String, rules: String): Boolean = false
-
-// ---- misc ------------------------------------------------------------------
-
-fun hasMagisk(): Boolean = false
-
-suspend fun getCurrentKmi(): String = ""
-
-suspend fun getSupportedKmis(): List<String> = emptyList()
-
-suspend fun isAbDevice(): Boolean = false
-
-suspend fun getDefaultPartition(): String = if (!android.os.Build.VERSION.RELEASE.contains("android12-")) "init_boot" else "boot"
-
-suspend fun getSlotSuffix(ota: Boolean): String = ""
-
-suspend fun getAvailablePartitions(): List<String> = emptyList()
+// ---- legacy feature probes: 已删除 -----------------------------------------
+/*
+ * 这一整块是 KernelSU 内核特性的"探针"与"SELinux 策略读写 / 分区查询"，现在全部删除：
+ *
+ *     getFeatureStatus / getFeaturePersistValue   读内核 feature 开关
+ *     isSepolicyValid / getSepolicy / setSepolicy 读写每个应用的 SELinux 策略
+ *     hasMagisk                                   探测 Magisk
+ *     getCurrentKmi / getSupportedKmis            读内核模块接口版本
+ *     isAbDevice / getDefaultPartition / getSlotSuffix / getAvailablePartitions
+ *                                                 引导分区 / A-B 分区查询
+ *
+ * 它们在本模块里**全部是常量返回**（""、null、true、false、空列表），因为对应的内核
+ * 机制根本不存在：本模块只走 Shizuku / Dhizuku，两个后端都在用户态 —— 既没有内核
+ * feature 开关，也没有权限改 SELinux 策略（`u:r:shell:s0` 域做不到），更不刷任何分区。
+ *
+ * 逐个 grep 确认零真实调用方后整批删除（`setSepolicy` 仅剩一个未使用的 import，
+ * 已一并清掉）。留着的风险不是"多几个没用的函数"，而是**它们看起来像能力**：
+ * 谁照着它们写功能，就会得到一个静默失败的结果 ——
+ * 对提权模块来说，"以为命令执行了但其实没有"是最危险的一类误解。
+ *
+ * ⚠️ 注意 `downloadsDir()` **保留**：它不是内核相关的探针，而是真的在用
+ *    （导出日志时定位下载目录）。
+ */
 
 internal fun downloadsDir(): File =
     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)

@@ -20,6 +20,8 @@ import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
+import com.latools.privilege.ui.component.dialog.ConfirmResult
+import com.latools.privilege.ui.component.dialog.rememberConfirmDialog
 import com.latools.privilege.ui.navigation3.LocalNavigator
 import com.latools.privilege.ui.util.forceStopApp
 import com.latools.privilege.ui.util.launchApp
@@ -77,6 +79,15 @@ fun AppProfileScreen(uid: Int) {
         }
     }
 
+    /*
+     * 「完全信任此软件」开启前的确认框。
+     *
+     * 用一个共享的 handle（而不是各调用点各自 remember），因为确认结果是通过
+     * awaitConfirm() 返回的 —— 那样调用处可以直接 `if (result != Confirmed) return`，
+     * 不必把状态机拆到回调里。
+     */
+    val confirmDialog = rememberConfirmDialog()
+
     val state = AppProfileUiState(
         uid = uid,
         packageName = packageName,
@@ -111,6 +122,47 @@ fun AppProfileScreen(uid: Int) {
                     if (uiMode == UiMode.Material) {
                         viewModel.loadAppList()
                     }
+                }
+            }
+        },
+        onTrustedChange = { targetUid, trusted ->
+            scope.launch {
+                /*
+                 * 「完全信任此软件」是一个**降低安全性**的开关，所以：
+                 *
+                 *   · 打开时先弹确认框，把后果说清楚 —— 用户有权知道自己放弃了什么；
+                 *   · 关闭时直接生效，不弹框 —— 收紧权限没有风险，多一次点击只会
+                 *     让用户觉得麻烦，进而在下次干脆不关。
+                 *
+                 * 确认框用模块自己的 rememberConfirmDialog（Miuix / Material 自适应），
+                 * 不另造一套 UI。
+                 */
+                if (trusted) {
+                    val result = confirmDialog.awaitConfirm(
+                        title = "完全信任「${primaryAppInfo.label}」？",
+                        content = "开启后该应用可以自建 shell 服务，并且模块**不再拦截它的任何命令** —— " +
+                            "包括对工具箱本身的强制停止与卸载。\n\n" +
+                            "只在你确认这个应用可信、且它确实需要这些能力时才开启。",
+                        markdown = false,
+                        html = false,
+                        confirm = "完全信任",
+                        dismiss = "取消",
+                    )
+                    if (result != ConfirmResult.Confirmed) return@launch
+                }
+
+                if (PrivilegeApi.setAppTrusted(targetUid, trusted)) {
+                    /*
+                     * 重新读一次 Profile。
+                     *
+                     * trusted 存在授权记录里，**不是** profile 的派生字段，
+                     * 所以不能只 `profile.copy(trusted = ...)` 就完事 ——
+                     * 那样界面会和存储里的真实状态脱节。
+                     * 重新读一遍能顺带验证"确实写进去了"。
+                     */
+                    profile = PrivilegeApi.getAppProfile(packageName, uid)
+                } else {
+                    showMessage(failToUpdateAppProfile)
                 }
             }
         },

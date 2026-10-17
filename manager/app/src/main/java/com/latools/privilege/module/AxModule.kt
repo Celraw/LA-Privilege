@@ -11,6 +11,8 @@ const val AXERON_PLUGIN_ROOT = "/data/user_de/0/com.android.shell/axeron/plugins
 
 /** Well known file names inside a plugin directory. */
 object AxModuleFiles {
+    // 沿用 AxManager 的 module.prop 约定（不是 KernelSU 的格式）：这里只认
+    // axeronPlugin 字段，kernelsu/ksud 那套元数据在本模块里没有任何意义。
     const val PROPS = "module.prop"
     const val DISABLE = "disable"
     const val REMOVE = "remove"
@@ -73,8 +75,8 @@ data class AxModule(
 }
 
 /**
- * One entry of a module zip, kept in memory while the archive is being
- * inspected. Module zips are small (a few hundred KB up to a few MB), so
+ * One entry of a plugin zip, kept in memory while the archive is being
+ * inspected. Plugin zips are small (a few hundred KB up to a few MB), so
  * buffering avoids the App/privileged-process file permission dance.
  */
 data class ZipEntryPayload(val name: String, val bytes: ByteArray) {

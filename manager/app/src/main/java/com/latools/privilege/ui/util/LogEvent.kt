@@ -26,15 +26,12 @@ fun getBugreportFile(context: Context): File {
     // Xiaomi/Readmi devices have diag in /data/vendor/diag
     val diagFile = File(bugreportDir, "diag.tar.gz")
     val oplusFile = File(bugreportDir, "oplus.tar.gz")
-    val bootlogFile = File(bugreportDir, "bootlog.tar.gz")
     val mountsFile = File(bugreportDir, "mounts.txt")
     val fileSystemsFile = File(bugreportDir, "filesystems.txt")
     val adbFileTree = File(bugreportDir, "adb_tree.txt")
     val adbFileDetails = File(bugreportDir, "adb_details.txt")
-    val ksuFileSize = File(bugreportDir, "ksu_size.txt")
     val appListFile = File(bugreportDir, "packages.txt")
     val propFile = File(bugreportDir, "props.txt")
-    val allowListFile = File(bugreportDir, "allowlist.bin")
     val procModules = File(bugreportDir, "proc_modules.txt")
     val bootConfig = File(bugreportDir, "boot_config.txt")
     val kernelConfig = File(bugreportDir, "defconfig.gz")
@@ -49,16 +46,30 @@ fun getBugreportFile(context: Context): File {
     PrivilegeManager.exec("tar -czf ${pstoreFile.absolutePath} -C /sys/fs/pstore .")
     PrivilegeManager.exec("tar -czf ${diagFile.absolutePath} -C /data/vendor/diag . --exclude=./minidump.gz")
     PrivilegeManager.exec("tar -czf ${oplusFile.absolutePath} -C /mnt/oplus/op2/media/log/boot_log/ .")
-    PrivilegeManager.exec("tar -czf ${bootlogFile.absolutePath} -C /data/adb/ksu/log .")
+    /*
+     * 这里原先是 `tar -czf bootlog.tar.gz -C /data/adb/ksu/log .` —— 收集 KernelSU 内核模块的日志。
+     *
+     * 本模块只走 Shizuku/Dhizuku，**不存在 /data/adb/ksu 这个目录**，
+     * 那条命令每次都失败并留下一个空的 bootlog.tar.gz：排查时看到"有文件但是空的"，
+     * 比直接没有更浪费时间。所以整条删掉，不再产出这个误导性的空文件。
+     */
 
     PrivilegeManager.exec("cat /proc/1/mountinfo > ${mountsFile.absolutePath}")
     PrivilegeManager.exec("cat /proc/filesystems > ${fileSystemsFile.absolutePath}")
     PrivilegeManager.exec("busybox tree /data/adb > ${adbFileTree.absolutePath}")
     PrivilegeManager.exec("ls -alRZ /data/adb > ${adbFileDetails.absolutePath}")
-    PrivilegeManager.exec("du -sh /data/adb/ksu/* > ${ksuFileSize.absolutePath}")
+    /*
+     * 这里原先还有两条收集 KernelSU 状态的命令（统计插件目录体积、导出授权名单）。
+     * 同样因为本模块没有内核模块而必然失败，只留下空文件 —— 一并删除。
+     * 授权名单现在的来源是模块自己的 GrantStore，不在 /data/adb 下，
+     * 需要时应在别处单独导出。
+     *
+     * ⚠️ 写这条注释时踩过一个坑：原路径里的通配写法含 `*` 和斜杠，
+     *    在块注释里会被当成注释结束符，导致后续代码整段被吞、编译报 Unclosed comment。
+     *    在块注释里提到路径时，别把通配符和斜杠直接连写。
+     */
     PrivilegeManager.exec("cp /data/system/packages.list ${appListFile.absolutePath}")
     PrivilegeManager.exec("getprop > ${propFile.absolutePath}")
-    PrivilegeManager.exec("cp /data/adb/ksu/.allowlist ${allowListFile.absolutePath}")
     PrivilegeManager.exec("cp /proc/modules ${procModules.absolutePath}")
     PrivilegeManager.exec("cp /proc/bootconfig ${bootConfig.absolutePath}")
     PrivilegeManager.exec("cp /proc/config.gz ${kernelConfig.absolutePath}")
@@ -88,8 +99,14 @@ fun getBugreportFile(context: Context): File {
         pw.println("Nodename: ${uname.nodename}")
         pw.println("Sysname: ${uname.sysname}")
 
-        val ksuKernel = PrivilegeApi.version
-        pw.println("KernelSU: $ksuKernel")
+        /*
+         * 原先这里打印 "KernelSU: <version>"。
+         *
+         * 本模块只走 Shizuku / Dhizuku，`PrivilegeApi.version` 返回的是**提权门面自己的
+         * 契约版本**，跟 KernelSU 内核无关。打在 bugreport 里叫 KernelSU 会误导排查
+         * （有人会去查内核模块版本，而这里根本没有内核模块）。
+         */
+        pw.println("PrivilegeApiVersion: ${PrivilegeApi.version}")
     }
 
     // modules

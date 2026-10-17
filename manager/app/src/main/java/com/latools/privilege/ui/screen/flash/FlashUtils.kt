@@ -112,7 +112,9 @@ fun saveLog(
             val date = format.format(Date())
             val file = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "KernelSU_install_log_${date}.log"
+                // 文件名里不再带 KernelSU —— 本模块只走 Shizuku/Dhizuku，
+                // 落一个叫 "KernelSU_install_log" 的文件会让用户以为装错了东西。
+                "LAToolsPrivilege_flash_${date}.log"
             )
             file.writeText(logContent.toString())
             showMessage("Log saved to ${file.absolutePath}")

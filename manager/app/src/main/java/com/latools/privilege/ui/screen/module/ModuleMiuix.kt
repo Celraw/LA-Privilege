@@ -310,14 +310,18 @@ fun ModulePagerMiuix(
                             }
                         },
                         navigationIcon = {
-                            IconButton(
-                                onClick = actions.onOpenRepo,
-                            ) {
-                                Icon(
-                                    imageVector = MiuixIcons.Download,
-                                    tint = colorScheme.onSurface,
-                                    contentDescription = null
-                                )
+                            // 在线插件市场已移除（原入口连的是 KernelSU 官方源），
+                            // 没有去处时不要再摆一个点了没反应的按钮。
+                            if (uiState.repoEntryVisible) {
+                                IconButton(
+                                    onClick = actions.onOpenRepo,
+                                ) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Download,
+                                        tint = colorScheme.onSurface,
+                                        contentDescription = null
+                                    )
+                                }
                             }
                         },
                         scrollBehavior = scrollBehavior,
@@ -452,17 +456,27 @@ fun ModulePagerMiuix(
         },
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
-        if (uiState.magiskInstalled) {
+        if (!uiState.privilegeConnected) {
+            // 插件目录只有经 Shizuku/Dhizuku 才可达：未连接时列表必然为空，
+            // 与其显示「未安装任何插件」误导用户，不如直接说明未连接。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    stringResource(R.string.module_magisk_conflict),
-                    textAlign = TextAlign.Center,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(R.string.home_backend_none),
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        stringResource(R.string.home_backend_role_none),
+                        textAlign = TextAlign.Center,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
             return@Scaffold
         }
@@ -575,7 +589,7 @@ private fun ModuleShortcutDialog(
     fun copyShortcutUrl() {
         val url = shortcutState.buildShortcutUrl() ?: return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("KernelSU deep link", url))
+        clipboard.setPrimaryClip(ClipData.newPlainText("LA Tools deep link", url))
         Toast.makeText(context, resources.getString(R.string.module_shortcut_scheme_copied), Toast.LENGTH_SHORT).show()
     }
 
@@ -797,48 +811,21 @@ fun ModuleItem(
                 val moduleAuthor = stringResource(id = R.string.module_author)
 
                 SubcomposeLayout { constraints ->
-                    val spacingPx = 6.dp.roundToPx()
-                    var nameTextLayout: TextLayoutResult? = null
-                    val metaPlaceable = if (module.metamodule) {
-                        subcompose("meta") {
-                            Text(
-                                text = "META",
-                                fontSize = 12.sp,
-                                color = updateTint,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(updateBg)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                fontWeight = FontWeight(750),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }.first().measure(Constraints(0, constraints.maxWidth, 0, constraints.maxHeight))
-                    } else null
-
-                    val reserved = (metaPlaceable?.width ?: 0) + if (metaPlaceable != null) spacingPx else 0
-                    val nameMax = (constraints.maxWidth - reserved).coerceAtLeast(0)
                     val namePlaceable = subcompose("name") {
                         Text(
                             text = module.name,
                             fontSize = 17.sp,
                             fontWeight = FontWeight(550),
                             color = colorScheme.onSurface,
-                            textDecoration = textDecoration,
-                            onTextLayout = { nameTextLayout = it }
+                            textDecoration = textDecoration
                         )
-                    }.first().measure(Constraints(constraints.minWidth, nameMax, constraints.minHeight, constraints.maxHeight))
+                    }.first().measure(Constraints(constraints.minWidth, constraints.maxWidth, constraints.minHeight, constraints.maxHeight))
 
-                    val width = (namePlaceable.width + reserved).coerceIn(constraints.minWidth, constraints.maxWidth)
-                    val height = maxOf(namePlaceable.height, metaPlaceable?.height ?: 0)
+                    val width = namePlaceable.width.coerceIn(constraints.minWidth, constraints.maxWidth)
+                    val height = namePlaceable.height
 
                     layout(width, height) {
                         namePlaceable.placeRelative(0, 0)
-                        val endX = nameTextLayout?.let { layoutRes ->
-                            val last = (layoutRes.lineCount - 1).coerceAtLeast(0)
-                            layoutRes.getLineRight(last).toInt()
-                        } ?: namePlaceable.width
-                        metaPlaceable?.placeRelative(endX + spacingPx, (height - (metaPlaceable.height)) / 2)
                     }
                 }
                 Text(

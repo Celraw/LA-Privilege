@@ -87,6 +87,22 @@ internal suspend fun prepareWebView(
 
             val webRoot = File("${webUIState.modDir}/webroot")
             val webViewAssetLoader = WebViewAssetLoader.Builder()
+                /*
+                 * ⚠️ 这个域名是**虚拟域名，不是真的去访问 kernelsu.org**，改名会让所有插件白屏。
+                 *
+                 * `WebViewAssetLoader` 的 `setDomain` 语义是：凡是以该域名为 host 的请求，
+                 * 都由下面的 PathHandler 从**本地** `webroot` 目录取文件返回。所以它只有
+                 * 一个"给本地资源一个 http(s) 源"的作用 —— 插件里的
+                 * `<script src="/main.js">` 这类相对路径必须有个域名才成立
+                 * （`file://` 源会被 WebView 的同源策略挡掉）。
+                 *
+                 * 那为什么是 kernelsu.org 而不是随便一个名字？因为**已发布的插件是按它写的**：
+                 * 插件作者在 HTML 里硬编码了这个域名（它是 KernelSU 时代的约定），
+                 * 我们一改，插件的资源请求就会真的发到外网、全部 404，WebUI 直接白屏。
+                 *
+                 * 与 AndroidManifest 里的 `ksu://`、以及下面的 `window.ksu.*` JS 接口一样，
+                 * 属于**插件与宿主之间的协议**，本次"去 KernelSU 化"不碰。
+                 */
                 .setDomain("mui.kernelsu.org")
                 .addPathHandler(
                     "/",
@@ -98,6 +114,16 @@ internal suspend fun prepareWebView(
             webView.webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     val url = request.url
+                    /*
+                     * ⚠️ 这里的 "ksu" scheme 与下面的 "ksu" JS 接口名**必须保持不变**。
+                     *
+                     * 名字里带 ksu 看着像遗留物，但它其实是**插件与宿主之间的协议**：
+                     * 已发布的插件在其 WebUI 里写的是 `ksu://icon/<pkg>` 和 `window.ksu.*`。
+                     * 我们这边一改名，所有现存插件的图标与 JS 调用会同时失效 ——
+                     * 而且报错是静默的（请求没被拦截就当普通 URL 处理了）。
+                     *
+                     * 所以「去 KernelSU 化」到界面文案为止，不碰这条协议。
+                     */
                     if (url.scheme.equals("ksu", ignoreCase = true) && url.host.equals("icon", ignoreCase = true)) {
                         val packageName = url.path?.substring(1)
                         if (!packageName.isNullOrEmpty()) {

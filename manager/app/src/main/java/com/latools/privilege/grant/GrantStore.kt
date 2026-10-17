@@ -26,6 +26,33 @@ data class GrantRecord(
     val backends: Set<PrivilegeBackend> = emptySet(),
     /** Explicit user block; unlike revocation, this suppresses future prompts. */
     val blocked: Boolean = false,
+    /**
+     * 「完全信任此软件」—— 用户单独为这个应用开的开关。
+     *
+     * ## 它解锁的是什么，为什么需要单独开
+     *
+     * 授权（[backends]）只给"让模块替你执行命令"的能力：命令经过模块，
+     * 模块能审计、能拦截。
+     *
+     * 而"自建 shell 服务"（Shizuku 的 `bindUserService`）是另一回事：模块会把
+     * **该应用自己的代码**加载进 uid 2000 的进程，之后它在那个进程里执行什么
+     * 命令，模块**完全看不见** —— 实测确认过：应用在用户服务里执行
+     * `am force-stop com.latools.app` 能成功，而模块的命令拦截一条日志都没有。
+     *
+     * 所以这个能力默认**关闭**，只能由用户在应用详情页手动开启，且必须是
+     * 明确知道自己在信任什么的前提下。开启后该应用就绕过了模块能提供的一切
+     * 命令拦截 —— 这是用户自己的选择，但绝非默认。
+     *
+     * ⚠️ 判定在服务端进程（uid 2000）里做，那里读的就是这份存储。
+     */
+    val trusted: Boolean = false,
+    /**
+     * 这条记录是「同签名家族默认高权限」策略给的，而不是用户手动批准的。
+     *
+     * 关闭家族开关时**只撤这类记录**，用户明确点过的授权保持不动 ——
+     * 否则"关掉家族默认"会顺手把用户辛苦批的那几个应用也一起废掉。
+     */
+    val autoGranted: Boolean = false,
 )
 
 /**
@@ -55,6 +82,8 @@ class GrantStore(private val context: Context) {
                     signerSha256 = obj.optString("signerSha256"),
                     backends = readBackends(obj),
                     blocked = obj.optBoolean("blocked", false),
+                    trusted = obj.optBoolean("trusted", false),
+                    autoGranted = obj.optBoolean("autoGranted", false),
                 )
                 record.takeIf(::isCurrentIdentity)
             }
@@ -65,6 +94,14 @@ class GrantStore(private val context: Context) {
 
     fun isGranted(uid: Int, backend: PrivilegeBackend): Boolean =
         all().any { it.uid == uid && backend in it.backends }
+
+    /**
+     * 该应用是否被用户标记为「完全信任」。
+     *
+     * 调用方是服务端进程里的签名守卫：只有这里返回 true，
+     * 才允许该应用创建自己的 shell 用户服务（见 SignatureGuard.checkUserServiceCaller）。
+     */
+    fun isTrusted(uid: Int): Boolean = all().any { it.uid == uid && it.trusted }
 
     /** Any backend at all — used by the list to flag an app as authorised. */
     fun isGranted(uid: Int): Boolean = all().any { it.uid == uid && it.backends.isNotEmpty() }
@@ -95,8 +132,81 @@ class GrantStore(private val context: Context) {
             signerSha256 = signerSha256,
             backends = (existing?.backends ?: emptySet()) + backend,
             blocked = false,
+            // 显式批准：即使家族开关后面被关掉，这条记录也不该被撤销。
+            autoGranted = false,
+            trusted = existing?.trusted ?: false,
         )
         persist(records)
+        return true
+    }
+
+    /**
+     * 家族策略专用：给同签名成员写「默认高权限」记录，并标记为 [GrantRecord.autoGranted]。
+     *
+     * 与 [grant] 有三处不同，都是有意为之：
+     *   · **只增不减** —— 不会撤销用户已经点过的授权；
+     *   · 已经存在的**显式**记录保持 `autoGranted = false`，
+     *     避免"策略反过来接管了用户的决定"（否则关掉开关会把用户的手动授权一起撤掉）；
+     *   · **默认 `trusted = true`** —— 同签名 = 我们自己发布的代码，
+     *     按产品约定默认给「完全信任」（模块不对它的命令做任何拦截）。
+     *
+     * ## 为什么"默认信任"也要尊重用户已做的选择
+     *
+     * 只在记录**不存在**时给 true；已经存在的记录沿用它的 `trusted`
+     * （`existing?.trusted ?: true`）。这样用户手动关掉某个家族应用的开关之后，
+     * 后续每次同步都不会把它又掰回去 —— 那会变成一个关不掉的开关。
+     *
+     * @return true 表示记录发生了变化（新增，或后端集合扩大）
+     */
+    fun grantFamily(
+        uid: Int,
+        packageName: String,
+        label: String,
+        backends: Set<PrivilegeBackend>,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (backends.isEmpty()) return false
+        val existing = find(uid)
+        val wanted = (existing?.backends ?: emptySet()) + backends
+        /*
+         * 后端集合已经一致就什么都不用做 —— 包括"这条是用户显式批准的"那种情况：
+         * 我们**永远不会**把显式记录改写成 autoGranted，所以此时确实无事可做。
+         * 返回 false 而不是 true，是因为调用方用返回值统计"本次改了几条"，
+         * 报个假的变更数会让日志（以及后面的诊断）失去意义。
+         */
+        if (existing != null && wanted == existing.backends) return false
+
+        val signerSha256 = existing?.signerSha256
+            ?: signingCertificateSha256(packageName)
+            ?: return false
+        val records = all().filterNot { it.uid == uid }.toMutableList()
+        records += GrantRecord(
+            uid = uid,
+            packageName = packageName.ifBlank { existing?.packageName.orEmpty() },
+            label = label.ifBlank { existing?.label.orEmpty() },
+            grantedAt = existing?.grantedAt ?: now,
+            lastUsedAt = existing?.lastUsedAt ?: 0L,
+            signerSha256 = signerSha256,
+            backends = wanted,
+            blocked = false,
+            // 新记录默认完全信任；已有记录尊重用户当前的选择。
+            trusted = existing?.trusted ?: true,
+            autoGranted = existing?.autoGranted ?: true,
+        )
+        persist(records)
+        return true
+    }
+
+    /**
+     * 撤销「家族策略给的」授权记录。
+     *
+     * @return true 表示确实有一条策略记录被撤销（调用方据此决定要不要回收服务端记录）；
+     *         用户显式批准的记录返回 false 且**保持不动**。
+     */
+    fun revokeAutoGranted(uid: Int): Boolean {
+        val existing = find(uid) ?: return false
+        if (!existing.autoGranted) return false
+        persist(all().filterNot { it.uid == uid })
         return true
     }
 
@@ -109,6 +219,25 @@ class GrantStore(private val context: Context) {
             records += existing.copy(backends = remaining)
         }
         persist(records)
+    }
+
+    /**
+     * 切换「完全信任此软件」。
+     *
+     * ## 为什么修改已有记录而不是新建
+     *
+     * 这个开关只对**已经授权过**的应用有意义（没授权的应用连 exec 都用不了，
+     * 更谈不上自建 shell 服务）。所以要求记录已经存在，避免凭空造出一条
+     * "未授权但被信任"的矛盾状态。
+     *
+     * @return false 表示该应用还没有授权记录，或签名已失效
+     */
+    fun setTrusted(uid: Int, trusted: Boolean): Boolean {
+        val existing = find(uid) ?: return false
+        val records = all().filterNot { it.uid == uid }.toMutableList()
+        records += existing.copy(trusted = trusted)
+        persist(records)
+        return true
     }
 
     fun setBlocked(
@@ -130,6 +259,10 @@ class GrantStore(private val context: Context) {
             signerSha256 = signerSha256,
             backends = if (blocked) emptySet() else existing?.backends.orEmpty(),
             blocked = blocked,
+            // 这两个字段必须显式带过来：setBlocked 是重建记录，
+            // 漏掉就等于"屏蔽一下再解除，信任状态和家族来源标记被静默清空"。
+            trusted = existing?.trusted ?: false,
+            autoGranted = existing?.autoGranted ?: false,
         )
         if (updated.backends.isNotEmpty() || updated.blocked) records += updated
         persist(records)
@@ -191,6 +324,8 @@ class GrantStore(private val context: Context) {
                     put("lastUsedAt", record.lastUsedAt)
                     put("signerSha256", record.signerSha256)
                     put("blocked", record.blocked)
+                    put("trusted", record.trusted)
+                    put("autoGranted", record.autoGranted)
                     put(
                         "backends",
                         JSONArray().apply { record.backends.forEach { put(it.id) } },

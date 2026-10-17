@@ -23,25 +23,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,6 +71,13 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+/**
+ * 首页 = **授权总览**（Miuix 实现）。
+ *
+ * 与 [HomePagerMaterial] 保持同样的信息层次，只是换了 Miuix 的组件。
+ * 原先这里是 KernelSU 那套「支持我们(捐赠) / 学习 KernelSU / GKI 警告 / LKM 更新 /
+ * 内核版本」—— 全部删掉，理由见 [HomePagerMaterial] 的 KDoc 与 [HomeUiState]。
+ */
 @Composable
 fun HomePagerMiuix(
     state: HomeUiState,
@@ -118,12 +121,22 @@ fun HomePagerMiuix(
                             state = state,
                             actions = actions,
                         )
-                        InfoCard(
-                            systemInfo = state.systemInfo,
+                        AuthorizedAppsCard(
+                            state = state,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        SupportLinks(
-                            onOpenUrl = actions.onOpenUrl,
+                        KeepAliveCard(
+                            state = state,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // 只有还缺东西时才出现：连上了就把版面还给"总览"。
+                        ActivationGuideCard(
+                            state = state,
+                            actions = actions,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        SystemInfoCard(
+                            systemInfo = state.systemInfo,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(
@@ -157,15 +170,19 @@ private fun TopBar(
     }
 }
 
+/**
+ * 后端状态：哪个后端、以什么身份跑。
+ *
+ * 连上时用大字 + 强调底色，让人一眼看到"现在是谁在替我执行命令"；没连上时退回
+ * 普通的错误提示卡，并把"可以点"写出来 —— 这张卡本身就是授权/激活入口。
+ */
 @Composable
 private fun StatusCard(
     state: HomeUiState,
     actions: HomeActions,
 ) {
     Column {
-        if (state.ksuVersion != null) {
-            // Report which provider is actually doing the work, instead of
-            // the old kernel-module wording that never said.
+        if (state.connected) {
             val workingText = when (state.activeBackend) {
                 PrivilegeBackend.NONE -> stringResource(id = R.string.home_backend_none)
                 else -> state.activeBackend.displayName
@@ -234,6 +251,13 @@ private fun StatusCard(
                                     },
                                     fontSize = 15.sp,
                                 )
+                                // 后端版本只在连上后才有意义。
+                                state.backendVersion?.let { version ->
+                                    Text(
+                                        text = stringResource(R.string.home_working_version, version),
+                                        fontSize = 13.sp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -245,12 +269,12 @@ private fun StatusCard(
                 pressFeedbackType = PressFeedbackType.Tilt
             ) {
                 BasicComponent(
-                    title = stringResource(R.string.home_unsupported),
-                    summary = stringResource(R.string.home_unsupported_reason),
+                    title = stringResource(R.string.home_not_activated),
+                    summary = stringResource(R.string.home_backend_role_none),
                     startAction = {
                         Icon(
                             Icons.Rounded.ErrorOutline,
-                            stringResource(R.string.home_unsupported),
+                            stringResource(R.string.home_not_activated),
                             modifier = Modifier.padding(end = 16.dp),
                             tint = colorScheme.onBackground,
                         )
@@ -261,45 +285,132 @@ private fun StatusCard(
     }
 }
 
+/**
+ * 已授权应用数量 —— 总览里的核心数字。
+ *
+ * 数字放在尾部而不是新开一行：这一页是"总览"，要的是一眼扫完，
+ * 不是把授权应用列表再搬一遍（那个列表在底部导航的独立页里）。
+ */
 @Composable
-private fun SupportLinks(
-    onOpenUrl: (String) -> Unit,
+private fun AuthorizedAppsCard(
+    state: HomeUiState,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
-
     Card(modifier = modifier) {
-        ArrowPreference(
-            title = stringResource(R.string.home_support_title),
-            summary = stringResource(R.string.home_support_content),
+        BasicComponent(
+            title = stringResource(R.string.granted_apps),
             startAction = {
                 Icon(
-                    imageVector = Icons.Filled.VolunteerActivism,
-                    contentDescription = stringResource(R.string.home_support_title),
-                    modifier = Modifier.padding(end = 6.dp),
+                    imageVector = Icons.Filled.Shield,
+                    contentDescription = stringResource(R.string.granted_apps),
+                    modifier = Modifier.padding(end = 12.dp),
                     tint = colorScheme.onBackground,
                 )
             },
-            onClick = { onOpenUrl("https://patreon.com/weishu") },
-        )
-        ArrowPreference(
-            title = stringResource(R.string.home_learn_kernelsu),
-            summary = stringResource(R.string.home_click_to_learn_kernelsu),
-            startAction = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = stringResource(R.string.home_learn_kernelsu),
-                    modifier = Modifier.padding(end = 6.dp),
-                    tint = colorScheme.onBackground,
+            endActions = {
+                Text(
+                    text = state.grantedAppCount.toString(),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onBackground,
                 )
             },
-            onClick = { onOpenUrl(learnMoreUrl) },
         )
     }
 }
 
+/**
+ * 看护进程状态。
+ *
+ * 报的是 uid 2000 的 shell 看护（KeepAliveManager）—— 只有它扛得住真正的
+ * `am force-stop`，所以它才是"看护真的在保护我"的证据。
+ */
 @Composable
-private fun InfoCard(
+private fun KeepAliveCard(
+    state: HomeUiState,
+    modifier: Modifier = Modifier,
+) {
+    val running = state.keepAliveRunning
+
+    Card(modifier = modifier) {
+        BasicComponent(
+            title = stringResource(R.string.keep_alive_guard_text),
+            summary = if (running) {
+                stringResource(R.string.keep_alive_title)
+            } else {
+                stringResource(R.string.home_not_activated)
+            },
+            startAction = {
+                Icon(
+                    imageVector = if (running) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 12.dp),
+                    tint = if (running) colorScheme.primary else colorScheme.error,
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 授权入口引导：把"还缺哪一步"直接摆出来。
+ *
+ * 两个后端互相独立，所以分开判：Shizuku 要的是"ADB 启动服务端并授权"，
+ * Dhizuku 要的是"成为设备所有者"，点进去之后的下一步完全不同。
+ * 两个都就绪时整张卡不出现。
+ */
+@Composable
+private fun ActivationGuideCard(
+    state: HomeUiState,
+    actions: HomeActions,
+    modifier: Modifier = Modifier,
+) {
+    val needsShizuku = !state.shizukuGranted
+    val needsDhizuku = !state.dhizukuGranted
+    if (!needsShizuku && !needsDhizuku) return
+
+    Card(modifier = modifier) {
+        if (needsShizuku) {
+            ArrowPreference(
+                title = stringResource(R.string.activation_shizuku),
+                summary = stringResource(R.string.activation_shizuku_summary),
+                startAction = {
+                    Icon(
+                        imageVector = Icons.Rounded.Terminal,
+                        contentDescription = stringResource(R.string.activation_shizuku),
+                        modifier = Modifier.padding(end = 6.dp),
+                        tint = colorScheme.onBackground,
+                    )
+                },
+                onClick = actions.onInstallClick,
+            )
+        }
+        if (needsDhizuku) {
+            ArrowPreference(
+                title = stringResource(R.string.activation_dhizuku),
+                summary = stringResource(R.string.activation_dhizuku_summary),
+                startAction = {
+                    Icon(
+                        imageVector = Icons.Filled.Security,
+                        contentDescription = stringResource(R.string.activation_dhizuku),
+                        modifier = Modifier.padding(end = 6.dp),
+                        tint = colorScheme.onBackground,
+                    )
+                },
+                onClick = actions.onInstallClick,
+            )
+        }
+    }
+}
+
+/**
+ * 设备与模块信息。
+ *
+ * **不再有内核版本**：Shizuku / Dhizuku 都不依赖内核模块。SELinux / Seccomp 留着，
+ * 是因为它们描述的是应用自身沙箱的约束，而 shell 命令就在这个沙箱边上执行 —— 排障有用。
+ */
+@Composable
+private fun SystemInfoCard(
     systemInfo: SystemInfo,
     modifier: Modifier = Modifier,
 ) {
@@ -367,11 +478,6 @@ private fun InfoCard(
                     content = systemInfo.managerVersion,
                 )
                 InfoText(
-                    icon = Icons.Filled.DeveloperBoard,
-                    title = stringResource(R.string.home_kernel),
-                    content = systemInfo.kernelVersion,
-                )
-                InfoText(
                     icon = Icons.Filled.Smartphone,
                     title = stringResource(R.string.home_device_model),
                     content = systemInfo.deviceModel,
@@ -402,32 +508,7 @@ private fun InfoCard(
     }
 }
 
-@Preview(name = "Activated")
-@Composable
-private fun StatusCardActivatedPreview() {
-    StatusCard(
-        state = previewHomeScreenState(ksuVersion = 12345),
-        actions = HomeActions({}, {})
-    )
-}
-
-@Preview(name = "Not Activated")
-@Composable
-private fun StatusCardNotActivatedPreview() {
-    StatusCard(state = previewHomeScreenState(ksuVersion = null), actions = HomeActions({}, {}))
-}
-
-@Preview(name = "Permissive")
-@Composable
-private fun StatusCardPermissivePreview() {
-    StatusCard(
-        state = previewHomeScreenState(ksuVersion = null, selinuxStatus = "Permissive"),
-        actions = HomeActions({}, {})
-    )
-}
-
 private val previewSystemInfo = SystemInfo(
-    kernelVersion = "6.12.23-android16-5-g123456789000-abogki123456789-4k",
     managerVersion = "3.0.0 (30000)",
     deviceModel = "Xiaomi 17 Pro Max",
     fingerprint = "Xiaomi/popsicle/popsicle:16/BQ2A.250705.001-BP2A.250605.031.A3/OS3.0.313.0.WPBCNXM:user/release-keys",
@@ -435,63 +516,65 @@ private val previewSystemInfo = SystemInfo(
     seccompStatus = 2
 )
 
-private val previewUriHandler = object : UriHandler {
-    override fun openUri(uri: String) {}
-}
-
-@Composable
-private fun HomeScreenPreviewContent(
-    ksuVersion: Int?,
+private fun previewConnectedState(
+    backend: PrivilegeBackend = PrivilegeBackend.SHIZUKU,
     selinuxStatus: String = "Enforcing",
-) {
-    CompositionLocalProvider(LocalUriHandler provides previewUriHandler) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val actions = HomeActions({}, {})
-            StatusCard(
-                state = previewHomeScreenState(
-                    ksuVersion = ksuVersion,
-                    selinuxStatus = selinuxStatus,
-                ),
-                actions = actions
-            )
-            InfoCard(
-                systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SupportLinks(
-                onOpenUrl = {},
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
+) = HomeUiState(
+    activeBackend = backend,
+    backendUid = 2000,
+    backendVersion = "13.5.4",
+    shizukuInstalled = true,
+    shizukuRunning = true,
+    shizukuGranted = true,
+    dhizukuAvailable = true,
+    dhizukuGranted = true,
+    grantedAppCount = 3,
+    keepAliveRunning = true,
+    systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
+)
+
+private fun previewDisconnectedState(
+    selinuxStatus: String = "Enforcing",
+) = HomeUiState(
+    activeBackend = PrivilegeBackend.NONE,
+    shizukuInstalled = true,
+    shizukuRunning = false,
+    shizukuGranted = false,
+    dhizukuAvailable = false,
+    dhizukuGranted = false,
+    grantedAppCount = 0,
+    keepAliveRunning = false,
+    systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
+)
 
 @Preview(name = "Home Activated", showBackground = true)
 @Composable
 private fun HomeScreenActivatedPreview() {
-    HomeScreenPreviewContent(ksuVersion = 12345)
+    Column(
+        modifier = Modifier.padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StatusCard(state = previewConnectedState(), actions = HomeActions({}))
+        AuthorizedAppsCard(state = previewConnectedState(), modifier = Modifier.fillMaxWidth())
+        KeepAliveCard(state = previewConnectedState(), modifier = Modifier.fillMaxWidth())
+        SystemInfoCard(systemInfo = previewSystemInfo, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 @Preview(name = "Home Not Activated", showBackground = true)
 @Composable
 private fun HomeScreenNotActivatedPreview() {
-    HomeScreenPreviewContent(ksuVersion = null)
+    val state = previewDisconnectedState()
+    Column(
+        modifier = Modifier.padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StatusCard(state = state, actions = HomeActions({}))
+        AuthorizedAppsCard(state = state, modifier = Modifier.fillMaxWidth())
+        KeepAliveCard(state = state, modifier = Modifier.fillMaxWidth())
+        ActivationGuideCard(state = state, actions = HomeActions({}), modifier = Modifier.fillMaxWidth())
+        SystemInfoCard(systemInfo = previewSystemInfo, modifier = Modifier.fillMaxWidth())
+    }
 }
-
-@Preview(name = "Home Permissive", showBackground = true)
-@Composable
-private fun HomeScreenPermissivePreview() {
-    HomeScreenPreviewContent(ksuVersion = null, selinuxStatus = "Permissive")
-}
-
-private fun previewHomeScreenState(
-    ksuVersion: Int?,
-    selinuxStatus: String = "Enforcing",
-) = HomeUiState(
-    ksuVersion = ksuVersion,
-    systemInfo = previewSystemInfo.copy(selinuxStatus = selinuxStatus),
-)

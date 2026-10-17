@@ -28,6 +28,7 @@ import com.latools.privilege.data.repository.ModuleRepository
 import com.latools.privilege.data.repository.ModuleRepositoryImpl
 import com.latools.privilege.data.repository.SettingsRepository
 import com.latools.privilege.data.repository.SettingsRepositoryImpl
+import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilegeApp
 import com.latools.privilege.ui.component.SearchStatus
 import com.latools.privilege.ui.screen.module.ModuleConfirmDialogState
@@ -35,9 +36,6 @@ import com.latools.privilege.ui.screen.module.ModuleConfirmRequest
 import com.latools.privilege.ui.screen.module.ModuleEffect
 import com.latools.privilege.ui.screen.module.ModuleUiState
 import com.latools.privilege.ui.util.PinyinUtil
-import com.latools.privilege.ui.util.hasMagisk
-import com.latools.privilege.ui.util.module.fetchModuleDetail
-import com.latools.privilege.ui.util.module.fetchReleaseDescriptionHtml
 import okhttp3.Request
 import java.text.Collator
 import java.util.Locale
@@ -118,12 +116,20 @@ class ModuleViewModel(
         updateModuleList()
     }
 
+    /**
+     * 刷新「能否操作插件」的前提条件。
+     *
+     * 插件目录只有通过 Shizuku/Dhizuku 才可达，所以这里看的是提权连接状态，
+     * 不再探测 Magisk（本版本已移除 Root 能力，那种冲突场景不复存在）。
+     */
     fun refreshEnvironmentState() {
         viewModelScope.launch {
-            val magiskInstalled = withContext(Dispatchers.IO) { hasMagisk() }
+            val connected = withContext(Dispatchers.IO) {
+                runCatching { PrivilegeManager.status.value.connected }.getOrDefault(false)
+            }
             _uiState.update {
                 it.copy(
-                    magiskInstalled = magiskInstalled,
+                    privilegeConnected = connected,
                 )
             }
         }
@@ -211,7 +217,8 @@ class ModuleViewModel(
             {
                 val executable = it.hasWebUi || it.hasActionScript
                 when {
-                    it.metamodule && it.enabled -> 0
+                    // AxManager 插件没有 KernelSU 的「元模块（metamodule）」概念，
+                    // 这里只按「启用优先 / 可执行优先」排序。
                     state.sortEnabledFirst && state.sortActionFirst -> when {
                         it.enabled && executable -> 1
                         it.enabled -> 2
@@ -348,14 +355,14 @@ class ModuleViewModel(
 
     fun requestUninstallConfirmation(module: Module) {
         val res = privilegeApp.resources
+        // AxManager 插件之间没有 KernelSU 元模块那种「影响全部插件」的关系，
+        // 所以卸载确认一律用普通文案。
         _uiState.update {
             it.copy(
                 confirmDialogState = ModuleConfirmDialogState(
                     request = ModuleConfirmRequest.Uninstall(module),
                     title = res.getString(R.string.module),
-                    content = (if (module.metamodule) res.getString(R.string.metamodule_uninstall_confirm) else res.getString(R.string.module_uninstall_confirm)).format(
-                        module.name
-                    ),
+                    content = res.getString(R.string.module_uninstall_confirm).format(module.name),
                     confirm = res.getString(R.string.uninstall),
                     dismiss = res.getString(android.R.string.cancel),
                 )
@@ -438,16 +445,9 @@ class ModuleViewModel(
 
         if (changelogUrl.isNotBlank()) {
             withContext(Dispatchers.IO) {
-                if (changelogUrl.startsWith("#") && changelogUrl.contains('@')) {
-                    val parts = changelogUrl.substring(1).split('@', limit = 2)
-                    if (parts.size == 2) {
-                        fetchReleaseDescriptionHtml(parts[0], parts[1])?.let {
-                            changelog = it
-                            html = true
-                        }
-                    }
-                }
-
+                // 历史遗留：changeLog 里 "#<id>@<tag>" 这种写法是过去去 KernelSU 官方
+                // 插件市场（modules.kernelsu.org）换 HTML 更新日志用的，市场已随根除
+                // KernelSU 依赖一并移除，这里不再解析，按普通文本来源处理。
                 if (changelog.isBlank()) {
                     changelog = runCatching {
                         privilegeApp.okhttpClient.newCall(
@@ -458,19 +458,8 @@ class ModuleViewModel(
             }
         }
 
-        if (changelog.isBlank()) {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val latestTag = fetchModuleDetail(module.id)?.latestTag.orEmpty()
-                    if (latestTag.isNotBlank()) {
-                        fetchReleaseDescriptionHtml(module.id, latestTag)?.let {
-                            changelog = it
-                            html = true
-                        }
-                    }
-                }
-            }
-        }
+        // 市场移除后，更新说明只能来自 updateJson 给出的 changelog；
+        // 取不到就退回「开始下载」提示。
 
         return ModuleConfirmDialogState(
             request = ModuleConfirmRequest.Update(

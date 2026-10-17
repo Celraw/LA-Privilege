@@ -1,6 +1,7 @@
 package com.latools.privilege.ui.screen.about
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,8 @@ fun AboutScreenMaterial(
                         fontSize = MaterialTheme.typography.headlineMedium.fontSize
                     )
                     Text(
+                        // 隐藏入口：连点 7 次解锁「运行日志」（见 AboutScreen.onVersionTap）。
+                        modifier = Modifier.clickable { actions.onVersionTap() },
                         text = state.versionName,
                         fontSize = MaterialTheme.typography.bodyMedium.fontSize
                     )

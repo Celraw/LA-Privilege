@@ -138,7 +138,6 @@ import com.latools.privilege.ui.component.material.ExpressiveSwitch
 import com.latools.privilege.ui.component.material.SearchAppBar
 import com.latools.privilege.ui.component.material.SnackBarHost
 import com.latools.privilege.ui.component.material.TonalCard
-import com.latools.privilege.ui.component.statustag.StatusTag
 import com.latools.privilege.ui.theme.LocalModuleDescriptionMaxLines
 import com.latools.privilege.ui.util.reboot
 
@@ -273,13 +272,17 @@ fun ModulePagerMaterial(
                 onClearClick = actions.onClearSearch,
                 snackbarHostState = snackBarHost,
                 navigationIcon = {
-                    IconButton(
-                        onClick = { actions.onOpenRepo() }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Cloud,
-                            contentDescription = stringResource(id = R.string.module_repos)
-                        )
+                    // 在线插件市场已移除（原入口连的是 KernelSU 官方源），
+                    // 没有去处时不要再摆一个点了没反应的按钮。
+                    if (uiState.repoEntryVisible) {
+                        IconButton(
+                            onClick = { actions.onOpenRepo() }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Cloud,
+                                contentDescription = stringResource(id = R.string.module_repos)
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -421,17 +424,28 @@ fun ModulePagerMaterial(
                 )
             },
         ) {
-            if (uiState.magiskInstalled) {
+            if (!uiState.privilegeConnected) {
+                // 插件目录只有经 Shizuku/Dhizuku 才可达：未连接时列表必然为空，
+                // 与其显示「未安装任何插件」误导用户，不如直接说明未连接。
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        stringResource(R.string.module_magisk_conflict),
-                        textAlign = TextAlign.Center,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            stringResource(R.string.home_backend_none),
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.home_backend_role_none),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 return@PullToRefreshBox
             }
@@ -547,7 +561,7 @@ private fun ModuleShortcutSheet(
     fun copyShortcutUrl() {
         val url = shortcutState.buildShortcutUrl() ?: return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("KernelSU deep link", url))
+        clipboard.setPrimaryClip(ClipData.newPlainText("LA Tools deep link", url))
         Toast.makeText(context, resources.getString(R.string.module_shortcut_scheme_copied), Toast.LENGTH_SHORT).show()
     }
 
@@ -796,17 +810,6 @@ private fun ModuleItem(
                     style = MaterialTheme.typography.bodyMedium,
                     textDecoration = textDecoration
                 )
-            }
-
-            Row(modifier = Modifier.padding(vertical = 4.dp)) {
-                if (module.metamodule) {
-                    StatusTag(
-                        "META",
-                        modifier = Modifier.padding(bottom = 4.dp),
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        backgroundColor = MaterialTheme.colorScheme.primary
-                    )
-                }
             }
 
             HorizontalDivider(thickness = Dp.Hairline)

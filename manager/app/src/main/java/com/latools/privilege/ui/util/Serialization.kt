@@ -7,10 +7,12 @@ import kotlinx.serialization.builtins.ByteArraySerializer
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import com.latools.privilege.ui.screen.flash.FlashIt
-import com.latools.privilege.ui.screen.modulerepo.RepoModuleArg
 
+/*
+ * RepoModuleArgSerializer 随在线插件市场一起删掉了（见 Routes.kt 里那段说明）。
+ * 它原本是为 Route.ModuleRepoDetail 的 RepoModuleArg 服务的，市场移除后已无引用方。
+ */
 object FlashItSerializer : BaseParcelableSerializer<FlashIt>(FlashIt::class.java)
-object RepoModuleArgSerializer : BaseParcelableSerializer<RepoModuleArg>(RepoModuleArg::class.java)
 
 open class BaseParcelableSerializer<T : Parcelable>(
     private val clazz: Class<T>

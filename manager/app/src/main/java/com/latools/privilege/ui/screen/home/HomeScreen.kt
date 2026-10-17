@@ -1,35 +1,30 @@
 package com.latools.privilege.ui.screen.home
 
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.latools.privilege.R
-import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.ui.LocalUiMode
 import com.latools.privilege.ui.UiMode
-import com.latools.privilege.ui.component.dialog.rememberLoadingDialog
 import com.latools.privilege.ui.navigation3.Navigator
 import com.latools.privilege.ui.navigation3.Route
 import com.latools.privilege.ui.viewmodel.HomeViewModel
-import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * 首页入口：按当前 UI 模式分派到 Material / Miuix 两套实现。
+ *
+ * 首页是"授权总览"，它的数据（后端状态、已授权数量、看护状态）随时会被**外部**
+ * 改变 —— 用户在激活页点了授权、另一个应用刚被批准、看护被系统回收。
+ * 所以除了首次进入，每次回到前台也刷新一次：暂停期间发生的变化，只有重进时
+ * 才会被读到。
+ */
 @Composable
 fun HomePager(
     navigator: Navigator,
@@ -38,10 +33,6 @@ fun HomePager(
 ) {
     val viewModel = viewModel<HomeViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
-    val loadingDialog = rememberLoadingDialog()
-    val scope = rememberCoroutineScope()
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
 
@@ -63,7 +54,6 @@ fun HomePager(
 
     val actions = HomeActions(
         onInstallClick = { navigator.push(Route.Install) },
-        onOpenUrl = uriHandler::openUri,
     )
 
     when (LocalUiMode.current) {

@@ -14,4 +14,6 @@ data class AboutUiState(
 data class AboutScreenActions(
     val onBack: () -> Unit,
     val onOpenLink: (String) -> Unit,
+    /** 点版本号。连点 7 次会解锁隐藏的「运行日志」入口。 */
+    val onVersionTap: () -> Unit = {},
 )

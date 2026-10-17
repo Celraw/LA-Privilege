@@ -9,6 +9,7 @@ import com.latools.privilege.grant.GrantRecord
 import com.latools.privilege.grant.GrantStore
 import com.rosan.dhizuku.api.DhizukuRequestPermissionListener
 import kotlinx.coroutines.Dispatchers
+import com.latools.privilege.server.CommandGuard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -188,7 +189,59 @@ object PrivilegeManager {
     }
 
     /** Execute with exactly [backend]; never fall through to a different identity. */
+    /**
+     * 执行一条命令 —— **所有第三方命令的唯一收口点**。
+     *
+     * ## 为什么命令拦截放在这里，而不是放在各个后端里
+     *
+     * 模块有两个执行后端，出口完全不同：
+     *
+     * ```
+     * Dhizuku 后端 → Dhizuku.newProcess(...)        ← Dhizuku 协议，起 shell 进程
+     * Shizuku 后端 → 模块自己的 PrivilegeShellService → ProcessBuilder("sh","-c",cmd)
+     * ```
+     *
+     * 而 `CommandGuard` 原先只接在 **Shizuku 服务端的 `Service.newProcess()`** 上，
+     * 那只覆盖"客户端直接调 Shizuku newProcess"这一条。结果是：
+     *
+     *   · Dhizuku 后端**完全绕开**它（走的是 Dhizuku 协议的 newProcess）；
+     *   · 模块自己的 PrivilegeShellService 也绕开它（那是模块自己的 shell 服务）。
+     *
+     * 实测表现：测试应用调用模块接口执行 `am force-stop com.latools.app`，
+     * 返回 `code=0`（执行成功），而守卫一条日志都没有。
+     *
+     * 所以拦截必须放在**命令进入后端之前**——也就是这里。它同时覆盖两个后端，
+     * 而且不依赖"命令长什么样"（工具箱用 `/system/bin/am` 绝对路径，
+     * 应用可能写 `am`，两者在这里都还是同一条字符串）。
+     *
+     * ## 为什么不会误拦工具箱自己的操作
+     *
+     * [CommandGuard] 只有在**同时**满足两个条件时才拦：
+     *   1. 命令里出现受保护包名（模块自己 / 工具箱）；
+     *   2. 命令含破坏性动词（force-stop / disable / uninstall / kill）。
+     *
+     * 工具箱强停的是病毒（目标是别的包名），条件 1 不成立 → 放行。
+     * 只有"目标正好是工具箱或模块本身"才会被拦 —— 那正是要拦的事。
+     */
     fun exec(command: String, backend: PrivilegeBackend): ShellResult {
+        /*
+         * 用 `arrayOf("sh", "-c", command)` 形式做检查：这是两个后端真实执行的
+         * 形状，保证判定与执行看的是同一件事。Guard 内部会把参数拼成整串再匹配，
+         * 所以前缀不影响包名/动词的识别。
+         *
+         * 拦截后返回**失败的 ShellResult**（而不是抛给调用方）：
+         * 调用方是跨进程的第三方应用，它拿到的是 `code != 0` 加一条可读的错误 ——
+         * 这正是"给执行者返回错误"，比让它看到一个笼统的 Binder 异常更清楚。
+         * 用户侧的弹窗由 CommandGuard 内部触发。
+         */
+        val blocked = runCatching { CommandGuard.check(arrayOf("sh", "-c", command)) }
+            .exceptionOrNull()
+
+        if (blocked != null) {
+            Log.w(TAG, "exec blocked for backend=$backend: ${blocked.message} cmd=${command.take(200)}")
+            return ShellResult.failure(blocked.message ?: "命令被拦截")
+        }
+
         return when (backend) {
             PrivilegeBackend.SHIZUKU -> shizukuBackend?.exec(command)
                 ?: ShellResult.failure("Shizuku 后端未初始化")
@@ -339,19 +392,32 @@ object PrivilegeManager {
 
     fun grantApp(uid: Int, packageName: String, label: String, backend: PrivilegeBackend): Boolean {
         if (backend == PrivilegeBackend.SHIZUKU) {
-            val updated = runCatching {
+            /*
+             * 同步给 Shizuku 服务端。
+             *
+             * ⚠️ 这里**故意不把异常当失败**，原因有两层：
+             *
+             * 1. 服务端在授权时会先写 configManager（权威记录）、再尽力授予运行时权限。
+             *    不同签名的应用会在后者抛 SecurityException（见 AndroidManifest 里
+             *    API_V23 的 signature 级别）—— 但**记录已经写进去了**，
+             *    服务端侧的判定已经生效。此时报"失败"是不准确的。
+             *
+             * 2. 是否真的有特权，唯一可靠的判据是下面 grants.grant(...) 的结果
+             *    以及服务端真正的 SignatureGuard 判定，不是这次 IPC 有没有抛异常。
+             *
+             * 所以异常只记日志；返回值交给本地记录决定。这样界面上
+             * "授权成功/失败"与真实状态一致，而不是"其实授上了却报失败"。
+             */
+            runCatching {
                 check(Shizuku.pingBinder()) { "Shizuku server is not connected" }
                 Shizuku.updateFlagsForUid(
                     uid,
                     ConfigManager.MASK_PERMISSION,
                     ConfigManager.FLAG_ALLOWED,
                 )
-                true
-            }.getOrElse {
-                Log.w(TAG, "Cannot grant real Shizuku permission for uid $uid", it)
-                false
+            }.onFailure {
+                Log.w(TAG, "Cannot sync Shizuku permission for uid $uid (server-side record may still stand)", it)
             }
-            if (!updated) return false
         }
         val granted = grants.grant(uid, packageName, label, backend)
         if (granted) _grantRevision.value++
@@ -377,6 +443,13 @@ object PrivilegeManager {
     fun setBlocked(uid: Int, packageName: String, label: String, blocked: Boolean): Boolean {
         val local = grants.setBlocked(uid, packageName, label, blocked)
         if (!local) return false
+        // 本地记录已经写成功，所以下面这段是"尽力同步给 Shizuku 服务端"，
+        // **不应该**因为它失败而把整个操作判为失败 —— 否则界面会报
+        // "更新 App Profile 失败"，而用户其实看到的是本地状态已经改了，
+        // 两边不一致比直接报错更难排查。
+        //
+        // 服务端现在也会吞掉签名不匹配的权限异常（见 ShizukuService.updateFlagsForUid），
+        // 这里再兜一层是为了老版本服务端仍然装着的情况。
         runCatching {
             if (Shizuku.pingBinder()) {
                 Shizuku.updateFlagsForUid(
@@ -386,8 +459,7 @@ object PrivilegeManager {
                 )
             }
         }.onFailure {
-            Log.w(TAG, "Cannot update Shizuku block state for uid $uid", it)
-            return false
+            Log.w(TAG, "Cannot update Shizuku block state for uid $uid (local record kept)", it)
         }
         _grantRevision.value++
         return true
@@ -397,6 +469,50 @@ object PrivilegeManager {
         revokeApp(uid, PrivilegeBackend.SHIZUKU)
         revokeApp(uid, PrivilegeBackend.DHIZUKU)
     }
+
+    /**
+     * 切换某个应用的「完全信任此软件」。
+     *
+     * ## 这个开关解锁两件事
+     *
+     * 1. **自建 shell 用户服务** —— 判定在服务端 `SignatureGuard.checkUserServiceCaller()`；
+     * 2. **命令免检** —— 模块不再对它的命令做任何拦截（判定在 [com.latools.privilege.server.CommandGuard]）。
+     *
+     * 第 2 条是后来补上的：此前"完全信任"只管第 1 条，于是出现了一个自相矛盾的
+     * 状态 —— 应用被用户标记为完全信任、却仍然被模块以"篡改安全设置"为由拒绝命令
+     * （真机故障：工具箱开自己的无障碍服务被自己人拦下）。
+     * 现在两者统一：**完全信任 = 不做任何拦截**，名副其实。
+     *
+     * ## 为什么必须主动推送
+     *
+     * 命令拦截跑在**服务端进程**（uid 2000），它读不到本进程的 [GrantStore]。
+     * 所以每次切换都要把最新名单推过去（见 [TrustedPackageStore]）。
+     * 不能只写本地存储就完事 —— 那样界面显示"已信任"，命令却照样被拦。
+     *
+     * @return false 表示该应用还没有授权记录 —— 不允许凭空信任一个未授权的应用
+     */
+    fun setAppTrusted(uid: Int, trusted: Boolean): Boolean {
+        if (!::grants.isInitialized) return false
+        val ok = runCatching { grants.setTrusted(uid, trusted) }.getOrDefault(false)
+        if (!ok) {
+            Log.w(TAG, "setAppTrusted uid=$uid failed (no grant record?)")
+            return false
+        }
+        _grantRevision.value++
+        Log.i(TAG, "setAppTrusted uid=$uid trusted=$trusted")
+        // 推送给本进程与……服务端那份由 FamilyPolicy/启动同步负责（服务端不监听本地存储）。
+        // 这里先保证**本进程**的守卫立刻跟上：模块应用进程也有一个 CommandGuard 实例。
+        runCatching {
+            CommandGuard.installTrusted(
+                grants.all().filter { it.trusted }.map { it.packageName }.filter { it.isNotBlank() }.toSet(),
+            )
+        }.onFailure { Log.w(TAG, "cannot push trusted packages to guard", it) }
+        return true
+    }
+
+    /** 该应用是否被用户标记为「完全信任」。供 UI 与诊断使用。 */
+    fun isAppTrusted(uid: Int): Boolean =
+        if (::grants.isInitialized) runCatching { grants.isTrusted(uid) }.getOrDefault(false) else false
 
     fun touchApp(uid: Int) {
         runCatching { grants.touch(uid) }

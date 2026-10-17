@@ -58,7 +58,6 @@ import com.latools.privilege.ui.theme.LocalEnableBlur
 import com.latools.privilege.ui.util.BlurredBar
 import com.latools.privilege.ui.util.ownerNameForUid
 import com.latools.privilege.ui.util.rememberBlurBackdrop
-import com.latools.privilege.ui.util.setSepolicy
 import com.latools.privilege.ui.viewmodel.SuperUserViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -152,6 +151,7 @@ fun AppProfileScreenMiuix(
                         affectedApps = state.appGroup.apps,
                         declaredBackends = state.declaredBackends,
                         onProfileChange = actions.onProfileChange,
+                        onTrustedChange = actions.onTrustedChange,
                     )
                     Spacer(
                         Modifier.height(
@@ -181,6 +181,11 @@ private fun AppProfileInner(
     affectedApps: List<SuperUserViewModel.AppInfo> = emptyList(),
     declaredBackends: Set<PrivilegeBackend> = emptySet(),
     onProfileChange: (PrivilegeApi.Profile) -> Unit,
+    /**
+     * 切换「完全信任此软件」。参数是 uid —— 信任状态按 uid 存储，
+     * 而不是走 [PrivilegeApi.Profile]（那条链是 backend 授权，语义不同）。
+     */
+    onTrustedChange: (Int, Boolean) -> Unit = { _, _ -> },
 ) {
     val userId = appUid / 100000
     val appId = appUid % 100000
@@ -335,6 +340,43 @@ private fun AppProfileInner(
                         onCheckedChange = { onProfileChange(profile.copy(allowDhizuku = it)) },
                     )
                 }
+            }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                /*
+                 * 「完全信任此软件」—— 单独一张卡片，与上面的 backend 授权分开。
+                 *
+                 * 之所以不放进上面那张卡：这一项语义完全不同，它是**降低**安全性的
+                 * 开关，而不是"多给一条权限"。混在一起会让用户以为它和 Shizuku /
+                 * Dhizuku 开关是同一类东西，随手就打开了。
+                 *
+                 * 文案刻意写清后果（"模块将无法拦截它执行的特权命令"）——
+                 * 用户有权知道自己在放弃什么，而不是只看到一个"信任"的好词。
+                 */
+                SwitchPreference(
+                    startAction = {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp),
+                            tint = colorScheme.onBackground,
+                        )
+                    },
+                    title = "完全信任此软件",
+                    summary = if (profile.trusted) {
+                        "该应用可自建 shell 服务，且模块不再拦截它执行的任何命令。"
+                    } else {
+                        "允许该应用自建 shell 服务，并让模块不再拦截它的命令（默认禁止）。" +
+                            "注意：开启后它在 shell 里执行什么、以及经由本模块执行的命令，都不再被拦截。"
+                    },
+                    checked = profile.trusted,
+                    onCheckedChange = { onTrustedChange(appUid, it) },
+                )
             }
 
             Card(

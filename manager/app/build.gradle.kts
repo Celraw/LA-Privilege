@@ -73,6 +73,25 @@ android {
             vcsInfo.include = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        /*
+         * 临时诊断变体：release 的完全体 + 打开 debuggable。
+         *
+         * 用途只有一个：能用 `adb shell run-as com.latools.privilege` 进去看
+         * shared_prefs 里的授权记录（release 包默认不可调试，看不到）。
+         * 排查"授权了但读不到"这类问题时，直接看存储比看日志快得多 ——
+         * 日志要么被 buffer 冲掉，要么 tag 对不上。
+         *
+         * ⚠️ 这是临时变体，排查完应当删除：一个 debuggable 的提权应用
+         * 等于把内部状态敞开给任何拿到 adb 的人。
+         */
+        create("diagnose") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            matchingFallbacks += listOf("release")
+            // 不写 signingConfig：本项目用 apksign 插件统一签名（它读
+            // KEYSTORE_* 属性），AGP 的 signingConfigs 里并没有 "release" 这一项，
+            // 写了会报 "SigningConfig with name 'release' not found"。
+        }
     }
 
     buildFeatures {
@@ -86,6 +105,16 @@ android {
 
     packaging {
         dex {
+            useLegacyPackaging = true
+        }
+        /*
+         * rish 客户端（Termux / MT 终端）要靠
+         * `<本 APK 目录>/lib/<abi>/librish.so` 这条路加载 native 库
+         * （ShizukuShellLoader 从 APK 路径推导库搜索路径）。
+         * 不把 .so 解压到文件系统，那个目录就不存在，终端里表现为
+         * "UnsatisfiedLinkError: librish.so" —— 报错点在终端里，很难往这里想。
+         */
+        jniLibs {
             useLegacyPackaging = true
         }
         // Shizuku ships useLegacyPackaging for jniLibs for the same reason:

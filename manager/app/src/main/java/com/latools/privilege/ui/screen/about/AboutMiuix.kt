@@ -2,6 +2,7 @@ package com.latools.privilege.ui.screen.about
 
 import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -358,7 +359,9 @@ private fun AboutContent(
                         val y = coordinates.positionInWindow().y
                         val size = coordinates.size
                         versionCodeY = y + size.height
-                    },
+                    }
+                    // 隐藏入口：连点 7 次解锁「运行日志」（见 AboutScreen.onVersionTap）。
+                    .clickable { actions.onVersionTap() },
                 color = colorScheme.onSurfaceVariantSummary,
                 text = state.versionName,
                 fontSize = 14.sp,
@@ -408,32 +411,39 @@ private fun AboutContent(
                         .fillParentMaxHeight()
                         .padding(bottom = innerPadding.calculateBottomPadding() + 12.dp),
                 ) {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .then(
-                                if (enableBlur) {
-                                    Modifier.textureBlur(
-                                        backdrop = backdrop,
-                                        shape = RoundedCornerShape(16.dp),
-                                        blurRadius = 60f,
-                                        colors = BlurColors(blendColors = blendColors),
-                                        enabled = true,
-                                    )
-                                } else Modifier
+                    /*
+                     * 卡片里现在可能一条链接都没有（KSU 那两条已删，且还没解锁日志入口），
+                     * 这时要把整张 Card 一起省掉 —— 否则会留下一个空白的圆角块。
+                     * 对比 Material 侧：SegmentedColumn 在 content 为空时自己就 return 了。
+                     */
+                    if (state.links.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .then(
+                                    if (enableBlur) {
+                                        Modifier.textureBlur(
+                                            backdrop = backdrop,
+                                            shape = RoundedCornerShape(16.dp),
+                                            blurRadius = 60f,
+                                            colors = BlurColors(blendColors = blendColors),
+                                            enabled = true,
+                                        )
+                                    } else Modifier
+                                ),
+                            colors = CardDefaults.defaultColors(
+                                if (enableBlur) Color.Transparent else colorScheme.surfaceContainer,
+                                Color.Transparent,
                             ),
-                        colors = CardDefaults.defaultColors(
-                            if (enableBlur) Color.Transparent else colorScheme.surfaceContainer,
-                            Color.Transparent,
-                        ),
-                    ) {
-                        state.links.forEach {
-                            ArrowPreference(
-                                title = it.fullText,
-                                onClick = {
-                                    actions.onOpenLink(it.url)
-                                }
-                            )
+                        ) {
+                            state.links.forEach {
+                                ArrowPreference(
+                                    title = it.fullText,
+                                    onClick = {
+                                        actions.onOpenLink(it.url)
+                                    }
+                                )
+                            }
                         }
                     }
                     Spacer(

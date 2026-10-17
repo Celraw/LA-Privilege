@@ -1,30 +1,17 @@
 package com.latools.privilege.ui.screen.about
 
-import android.text.Html
-import android.text.Spanned
-import android.text.style.URLSpan
 import androidx.compose.runtime.Immutable
 
+/** About 页列表里的一行可点链接。 */
 @Immutable
 data class LinkInfo(
     val fullText: String,
     val url: String
 )
 
-fun extractLinks(html: String): List<LinkInfo> {
-    val lines = html.split("<br/>", "<br>", "\n")
-    val result = mutableListOf<LinkInfo>()
-
-    for (line in lines) {
-        val spanned: Spanned = Html.fromHtml(line, Html.FROM_HTML_MODE_LEGACY)
-        val spans = spanned.getSpans(0, spanned.length, URLSpan::class.java)
-        val text = spanned.toString().trim()
-
-        for (span in spans) {
-            val url = span.url
-            result.add(LinkInfo(text, url))
-        }
-    }
-    return result
-}
+/*
+ * 原先这里还有一个 extractLinks(html)，用来从 about_source_code 的 HTML 里解析链接。
+ * 那行 HTML 填的是上游 KernelSU 的 GitHub / Telegram 地址，已随链接一起删除，
+ * 解析逻辑因此失去唯一调用方，一并去掉（LinkInfo 仍被 AboutScreen 直接构造使用）。
+ */
 

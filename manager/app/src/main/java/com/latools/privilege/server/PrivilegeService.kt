@@ -84,33 +84,135 @@ class PrivilegeService : Service() {
                 this@PrivilegeService,
                 request.uid,
                 request.launchToken,
+                callerTaskId = findCallerTaskId(),
             )
         }
+
+        /**
+         * 找出"调用方所在的任务"，用于弹窗关闭后把用户送回去。
+         *
+         * ## 为什么需要这个
+         *
+         * 弹窗 Activity 有 `singleInstance` + `taskAffinity=""`，而这里是
+         * **Service 上下文**启动它（必须带 `FLAG_ACTIVITY_NEW_TASK`），
+         * 于是弹窗跑在自己独立的任务里。用户点「拒绝」后弹窗任务变空，
+         * 系统找不回下面那个应用 —— 实测现象就是**直接退回桌面**。
+         *
+         * ## 为什么用"最近任务里第一个不是自己的"
+         *
+         * 客户端是在**前台**发起这个调用的（README 里的契约：requestGrant 后
+         * 立刻 startActivity），所以调用方的任务必然是最近使用过的那个。
+         * 排除本模块自己的任务，剩下的第一个就是它。
+         *
+         * 拿不到就返回 -1，弹窗那边会退化成原行为（回桌面），
+         * 而不是乱跳到某个无关应用 —— 猜错任务比不跳更糟。
+         */
+        private fun findCallerTaskId(): Int = runCatching {
+            val am = getSystemService(android.app.ActivityManager::class.java)
+                ?: return@runCatching -1
+            val ownPackage = applicationContext.packageName
+            @Suppress("DEPRECATION")
+            val tasks = am.getRunningTasks(12).orEmpty()
+            tasks.firstOrNull { it?.topActivity?.packageName != ownPackage }
+                ?.id ?: -1
+        }.getOrDefault(-1)
 
         override fun exec(command: String): Array<String> {
             val uid = Binder.getCallingUid()
             val backend = authorizedBackend(uid)
             if (backend == null) {
+                // 未授权的尝试同样入审计：排查"谁在用我们的特权"时，
+                // 被拒的那几条往往比放行的更有价值。
+                CommandAudit.record("aidl-sync", uid, packageOf(uid), command, "DENY(not granted)")
                 return ShellResult.toTriple(
                     ShellResult.failure("com.latools.privilege: this app is not granted", code = -13)
                 )
             }
+            /*
+             * ⚠️ 命令拦截必须在这里也要做一次。
+             *
+             * ## 为什么服务端那份拦不住这条路径
+             *
+             * `CommandGuard` 原先只接在 Shizuku 服务端的 `Service.newProcess()` 上。
+             * 但本方法走的是**模块自己的执行后端**：
+             *
+             *   PrivilegeShellService → ProcessBuilder("sh", "-c", command)
+             *   DhizukuBackend        → Dhizuku.newProcess(...)  ← 这条经过服务端，会被拦
+             *
+             * 也就是说 Shizuku 后端这条**完全绕过了**服务端的命令拦截。
+             * 这是实测发现的：测试应用调用本接口执行
+             * `am force-stop com.latools.app`，命令成功执行，而守卫一条日志都没有。
+             *
+             * 模块作为"权限提供者"，所有第三方命令都会汇集到本方法 ——
+             * 它才是最容易审计、也最该设防的那个点。
+             */
+            guardCommand(uid, command)
             PrivilegeManager.touchApp(uid)
-            return ShellResult.toTriple(PrivilegeManager.exec(command, backend))
+            val result = PrivilegeManager.exec(command, backend)
+            CommandAudit.record("aidl-sync", uid, packageOf(uid), command, "code=${result.code}")
+            return ShellResult.toTriple(result)
         }
 
         override fun execAsync(command: String, callback: IPrivilegeCallback) {
             val uid = Binder.getCallingUid()
             val backend = authorizedBackend(uid)
             if (backend == null) {
+                CommandAudit.record("aidl-async", uid, packageOf(uid), command, "DENY(not granted)")
                 runCatching { callback.onResult(-13, "", "com.latools.privilege: this app is not granted") }
                 return
             }
+            guardCommand(uid, command)
             PrivilegeManager.touchApp(uid)
+            val packageName = packageOf(uid)
             scope.launch {
                 val result = PrivilegeManager.exec(command, backend)
+                CommandAudit.record("aidl-async", uid, packageName, command, "code=${result.code}")
                 runCatching { callback.onResult(result.code, result.stdoutText, result.stderrText) }
             }
+        }
+    }
+
+    /**
+     * 对第三方通过 [IPrivilegeService] 提交的命令做拦截。
+     *
+     * ## 为什么用 `arrayOf("sh", "-c", command)` 做参数
+     *
+     * 这是两个执行后端真实使用的形式（见 `PrivilegeShellService` 与
+     * `DhizukuBackend`，都是 `ProcessBuilder("sh", "-c", command)`）。
+     * [CommandGuard.check] 会把参数用空格拼起来再判断，所以这里传什么形式
+     * 只影响日志可读性 —— 但**必须与真实执行形式一致**，否则将来守卫若改成
+     * 按参数位判断，两处就会脱节。
+     *
+     * ## 为什么抛异常（而不是在这里返回失败的 ShellResult）
+     *
+     * 调用点有两处（同步 [IPrivilegeService.Stub.exec] 与异步
+     * [IPrivilegeService.Stub.execAsync]），返回值形状不同；抛异常让两处
+     * 共用同一段判定。跨 Binder 传回客户端时它会变成 SecurityException，
+     * 客户端据此知道"被防护拦下了"，而不是"模块坏了"。
+     *
+     * 弹窗由 [CommandGuard] 内部触发（它顺带做调用方归因），这里不重复发。
+     */
+    /**
+     * 由 uid 反查包名（审计用）。拿不到就返回 null —— 审计里如实写 `-`，
+     * 不编一个包名出来。
+     */
+    private fun packageOf(uid: Int): String? = runCatching {
+        packageManager.getPackagesForUid(uid)?.firstOrNull()
+    }.getOrNull()
+
+    private fun guardCommand(uid: Int, command: String) {
+        try {
+            /*
+             * 显式把调用方 uid 传进去，而不是让守卫自己去取 `Binder.getCallingUid()`。
+             *
+             * 同步 `exec` 那条路两者等价；但 `execAsync` 会把执行搬到协程里，
+             * 那时线程上已经没有 Binder 事务，守卫再取只会拿到"我们自己"——
+             * 于是"自己人豁免"会把攻击者当成家族成员放行。
+             */
+            CommandGuard.check(arrayOf("sh", "-c", command), uid)
+        } catch (error: SecurityException) {
+            Log.w(TAG, "exec blocked for uid=$uid: ${error.message} cmd=${command.take(200)}")
+            throw error
         }
     }
 

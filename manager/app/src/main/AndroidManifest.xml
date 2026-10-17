@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 哨兵前台服务用 specialUse 类型：它是"防被强停"这类系统没有专门类型的用途，
+         Android 14+ 要求显式声明并在组件上写 PROPERTY_SPECIAL_USE_FGS_SUBTYPE 说明理由。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 开机 / 升级后自启（Direct Boot 广播也用它）。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- A background app may not start activities, so the authorization prompt
          is raised through a full-screen intent notification, which is the
@@ -29,15 +34,97 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Shizuku's client contract: the privileged server only pushes its binder
-         to packages that request this permission
-         (rikka.shizuku.server.BinderSender). This app declares the client
-         permission exactly like any Shizuku client app does.
-         The manager permission itself cannot be declared here: on Android a
-         permission can only be owned by one package, and an installed
-         Shizuku-compatible manager already owns
-         moe.shizuku.manager.permission.MANAGER. -->
+    <!--
+      Shizuku's client contract: the privileged server only pushes its binder to
+      packages that request this permission (rikka.shizuku.server.BinderSender).
+      This app declares the client permission exactly like any Shizuku client app
+      does.
+    -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <!--
+      === 这个权限必须由本应用**定义**（不只是申请）===
+
+      ## 为什么以前没有这一行，现在必须有
+
+      原先的注释写的是"权限只能被一个包拥有，设备上已装的 Shizuku 管理器
+      （Shevery）已经拥有它，所以本应用只申请、不定义"。那个前提在
+      **Shevery 被卸载后就失效了** —— 权限定义随宿主一起从系统里消失。
+
+      后果不是"少个权限"，而是一个很难查的故障：
+
+          用户点「授权应用」里任意开关
+            → AppProfileScreen.setAppProfile
+            → PrivilegeManager.updateFlagsForUid
+            → 服务端 grantRuntimePermission(pkg, API_V23)
+            → IllegalArgumentException: Unknown permission
+          → 被 runCatching 吞掉 → return false
+          → 界面统一显示「为 X 更新 App Profile 失败！」而且**每个应用都失败**
+
+      实测日志（卸载 Shevery 后）：
+          W PrivilegeManager: Cannot update Shizuku block state for uid 10399
+          W PrivilegeManager: java.lang.IllegalArgumentException:
+              Unknown permission moe.shizuku.manager.permission.API_V23
+              at moe.shizuku.server.IShizukuService$Stub$Proxy.updateFlagsForUid
+
+      ## 保护级别：必须 dangerous（这里曾经写成 normal，是一个严重漏洞）
+
+      本应用的目标是**做 Shizuku / Dhizuku 的替代品**：别的应用照常申请这两个平台的
+      权限，实际拿到的是本模块的授权界面与执行通道。因此这个权限必须能被
+      **任意第三方应用申请并持有** —— 光是这一条就排除了两种写法：
+
+      · `signature` —— 只有同签名应用才能被授予。那样"替代品"就只能服务自家应用，
+        所有第三方 Shizuku 客户端直接失效。**不能选。**
+      · `normal` —— 安装即自动授予，**不需要任何用户交互**。而服务端把
+        "是否持有该权限"当作授权依据（见 ShizukuService 的 checkCallerPermission
+        与 getFlagsForUidInternal），于是任何应用只要在清单里加一行
+        uses-permission，就能零交互拿到 shell。这不是理论风险：本仓库确实这样
+        发布过一版。**绝不能再用。**
+
+      所以用 `dangerous`（与上游 Shizuku 一致）：授权必须经过一次用户可见的同意。
+      本模块在此之上再加一道 —— 服务端只认"已附着客户端 + 本模块 UI 批准过的记录"，
+      光持有运行时权限不足以放行（见 ShizukuService.checkCallerPermission）。
+
+      脚本侧读 `pm list permissions` 时看到的组名无害，重点是保护级别。
+    -->
+    <permission
+        android:name="moe.shizuku.manager.permission.API_V23"
+        android:label="LA 提权模块授权"
+        android:description="@string/api_v23_permission_description"
+        android:protectionLevel="dangerous" />
+
+    <!--
+      === 同一个坑的第二次：Dhizuku 的 API 权限也必须由本应用"定义" ===
+
+      原先只有一条 `uses-permission`（由 Dhizuku-SERVER_API 依赖带进来），
+      没有 `<permission>` 定义。原版 Dhizuku 在设备上时，它定义了这个权限，
+      所以一切正常；**原版一卸载，权限定义就从系统里消失**。
+
+      实测症状（与 API_V23 那次完全同型）：
+
+          javax/系统侧抛: Unknown permission com.rosan.dhizuku.permission.API
+
+      而 Dhizuku 的 AIDL 服务端在各种 `checkPermission` / `enforceCallingPermission`
+      路径上都会碰到它 —— 结果是**授权流程能走完、但校验永远不通过**，
+      表现为"给它授权了，却一直显示未授权"。
+
+      ## 保护级别同样必须是 dangerous（与上游 Dhizuku 一致）
+
+      第三方 Dhizuku 客户端要能申请到它，所以不能用 `signature`；
+      而 `normal` 会让 `Dhizuku.isPermissionGranted()` 在**用户根本没同意**的情况下
+      就报"已授权"，等于把"同意"这件事从流程里抹掉。上游用的是 `dangerous`。
+
+      ⚠️ 一个必须如实说明的边界：反编译 `Dhizuku-SERVER_API-0.1.0.aar` 可确认，
+      `DhizukuProvider.call()` 只做 `onCreateService`，**provider 这一层不做任何权限校验**。
+      所以真正的闸门不在这里，而在 `LaDhizukuService.checkCallingPermission`
+      （要求"本应用是设备所有者 + 该 uid 在授权列表里"）。这个权限级别影响的是
+      客户端侧的状态显示与"是否需要用户同意"，不是访问控制本身。
+    -->
+    <permission
+        android:name="com.rosan.dhizuku.permission.API"
+        android:label="LA 提权模块 Dhizuku 授权"
+        android:description="@string/dhizuku_api_permission_description"
+        android:protectionLevel="dangerous" />
 
     <!-- The hub lists installed apps so the user can authorise them. -->
     <uses-permission
@@ -53,11 +140,21 @@
         <package android:name="com.rosan.dhizuku" />
     </queries>
 
+    <!--
+      android:extractNativeLibs="true" 是 rish 的硬需求：
+      终端侧的 ShizukuShellLoader 只能从「我们递给它的 APK 路径」推导 native 库搜索路径
+      （<APK 目录>/lib/<abi>/librish.so）。不显式解压，那个目录就不存在，
+      终端里表现为 InvocationTargetException → UnsatisfiedLinkError: librish.so ——
+      报错点全在终端里，很难往构建配置上想。
+      build.gradle.kts 的 jniLibs.useLegacyPackaging 在部分 AGP 版本上不足以生效，
+      所以这里显式声明（实测踩出来的）。
+    -->
     <application
         android:name=".PrivilegeApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:directBootAware="true"
+        android:extractNativeLibs="true"
         android:fullBackupContent="@xml/backup_rules"
         android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
@@ -164,9 +261,53 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <!--
+          === Dhizuku 兼容 provider ===
+
+          ## authority 为什么必须包含 com.rosan.dhizuku.server.provider
+
+          Dhizuku 客户端（`com.rosan.dhizuku.api.Dhizuku`）是通过 **URI authority**
+          找服务端的，不是通过包名：
+
+              // Dhizuku.java
+              DhizukuVariables.getProviderAuthorityName(...)  →  content://<authority>
+              ContentResolver.call(uri, "client", ..., bundle)
+
+          而 `Dhizuku-API` 的清单里把可发现性也写死成同一个 authority：
+
+              <queries>
+                  <provider android:authorities="com.rosan.dhizuku.server.provider" />
+              </queries>
+
+          ## 原来的写法为什么不行（实测踩到）
+
+          原先只声明了 `${applicationId}.dhizuku_server.provider` 等自有 authority，
+          于是**工具箱的 Dhizuku 客户端永远解析不到本模块**：
+
+            · 授权走的是本模块（用户能看到弹窗、点了同意）
+            · 但 `Dhizuku.isPermissionGranted()` 问的是别处 → 永远回"未授权"
+            · 表现为"给它授权了，却一直显示未授权"，而且不报任何错
+
+          这是最难查的一类问题：**授权链路和校验链路指向了不同的服务端**。
+
+          ## 为什么现在可以声明这个 authority
+
+          一个 authority 同时只能属于一个应用。原版 Dhizuku（`com.rosan.dhizuku`）
+          在设备上时它占着这个名字，本模块声明了也不会生效。
+          只有**原版被卸载**之后，本模块才能作为它的替代品接管。
+
+          这正是本模块"Dhizuku 兼容层"的定位：**原版的 drop-in 替换**。
+          所以 UI 上要讲清楚：装了本模块就不该再装原版 Dhizuku ——
+          二者会抢同一个 authority，结果是"授权了但不生效"。
+
+          ⚠️ 三个 authority 都要保留，各有用途：
+            · com.rosan.dhizuku.server.provider         —— 第三方 Dhizuku 客户端靠它发现
+            · ${applicationId}.dhizuku_server.provider —— 本模块自己的稳定别名
+            · ${applicationId}.server.provider         —— 与下面那个 intent-action 保持一致
+        -->
         <provider
             android:name=".privilege.DhizukuServerProvider"
-            android:authorities="${applicationId}.dhizuku_server.provider;${applicationId}.server.provider"
+            android:authorities="com.rosan.dhizuku.server.provider;${applicationId}.dhizuku_server.provider;${applicationId}.server.provider"
             android:directBootAware="true"
             android:enabled="true"
             android:exported="true">
@@ -196,6 +337,24 @@
             </intent-filter>
         </service>
 
+        <!--
+          LA 工具箱的**专属高权限通道**（与上面的权限中枢并存，不是替代）。
+
+          导出是必须的：LA 工具箱是独立 APK。能不能用不靠清单权限，而是由
+          `LaToolsService.requireFamily()` 在**每个方法里**校验调用方签名 ——
+          判据与 CommandGuard / FamilyRegistry 一致，全模块只有一套"谁是自己人"的定义。
+
+          这里刻意不加 android:permission：signature 级权限同样安全，但要求
+          LA 工具箱也改清单；专属通道的定位是"自家应用开箱即用"，所以把校验放在实现里。
+        -->
+        <service
+            android:name=".server.LaToolsService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.latools.privilege.action.LA_TOOLS_SERVICE" />
+            </intent-filter>
+        </service>
+
         <!-- Device owner entry point for the Dhizuku compatibility layer. It is
              only ever promoted after the user presses "激活设备所有者". -->
         <receiver
@@ -215,12 +374,127 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!--
+          拦截提示：服务端（uid 2000 的 shell 进程）不能启动 Activity，
+          所以它发一条显式广播过来，由这里拉起中央浮层。
+
+          ⚠️ 必须 exported="false"：导出的接收器意味着任何应用都能发这条广播，
+          也就都能伪造"已阻止威胁"的弹窗 —— 那本身就是个钓鱼工具。
+          服务端与模块同属一个 APK，显式广播足以送达，无需导出。
+        -->
+        <receiver
+            android:name=".receiver.BlockedEventReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.latools.privilege.intent.action.PRIVILEGE_BLOCKED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          rish 回信端：Termux / MT 管理器的终端里跑 `rish` 时，客户端进程广播
+          rikka.shizuku.intent.action.REQUEST_BINDER 来索取服务端 binder。
+
+          exported="true" 且**不挂权限**是上游 Shizuku 的行为，不能收紧成 signature：
+          终端与本应用签名不同，一旦加权限，广播在发送侧就被系统拒掉，
+          而终端里只会表现为"rish 毫无反应"，用户根本无从排查。
+          递出 binder ≠ 获得授权：服务端每次调用仍然校验"已附着客户端 + 已批准记录"。
+        -->
+        <receiver
+            android:name=".receiver.RishBinderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="rikka.shizuku.intent.action.REQUEST_BINDER" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          「已阻止此威胁对工具箱进行的操作」浮层。
+
+          半透明主题 + 不显示在最近任务 + noHistory：它是个提示，不是一个页面，
+          不该留下任何导航痕迹。8 秒后自动关闭（见 Activity 内的 AUTO_DISMISS_MILLIS）。
+        -->
+        <activity
+            android:name=".ui.blocked.BlockedEventPopupActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Privilege.Overlay" />
+
+        <!--
+          模块 WebUI 宿主页。
+
+          ⚠️ 这个声明曾经整个缺失：ModuleScreen 的「打开 WebUI」和
+          `ksu://webui?id=...` 深链都会 `Intent(context, WebUIActivity::class.java)`，
+          而未声明的 Activity 一律 ActivityNotFoundException —— 现象是点了直接崩，
+          且 WebUI 相关的代码路径（含 PrivilegedFilePathHandler）全都不可达。
+
+          不导出：它只由本应用自己拉起（模块列表、深链），页面内容是模块提供的
+          本地资产，没有任何需要外部应用驱动的场景。不导出同时把"外部应用拉起
+          任意模块 WebUI"这条面直接关掉。
+        -->
+        <activity
+            android:name=".ui.webui.WebUIActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:theme="@style/Theme.Privilege.WebUI" />
+
         <!-- Keeps the hub process out of the OEM freezer while a backend is
              active, so other apps' authorization requests can still reach us. -->
         <service
             android:name=".privilege.PrivilegeKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!--
+          === 抗强停四件套（对齐游龙安全护盾的分层做法）===
+
+          分工（每一层都会被某种手法打穿，所以必须叠加）：
+
+            · 本哨兵（:guard 进程）  —— 破 kill -9 / 清后台 / 厂商冻结
+            · PrivilegeKeepAliveService（主进程）—— 与哨兵互拉
+            · KeepAliveManager        —— uid 2000 的 shell 看护，唯一能扛住真 am force-stop
+            · Resurrection*           —— 系统调度的兜底（闹钟 + 持久化任务）
+
+          ⚠️ exported="false"：哨兵与闹钟接收器都只服务于本应用，
+          不导出就没有"外部应用拉起我们内部组件"这条面。
+        -->
+        <service
+            android:name=".privilege.KeepAliveGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":guard">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="双进程互相监视：主进程被清理后由哨兵拉起，反之亦然" />
+        </service>
+
+        <receiver
+            android:name=".privilege.ResurrectionReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".privilege.ResurrectionJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!--
+          开机 / 覆盖安装后自启。directBootAware：设备重启到"用户还没解锁"这段
+          （Direct Boot）里普通应用收不到广播，而锁机类恶意软件正是在锁屏阶段最活跃。
+        -->
+        <receiver
+            android:name=".receiver.BootReceiver"
+            android:directBootAware="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
 
         <!-- Draws nothing; owns the ACCESS_LOCAL_NETWORK runtime request so the
              user is asked once instead of on every local-network access. -->

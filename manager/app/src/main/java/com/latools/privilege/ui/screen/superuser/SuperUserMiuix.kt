@@ -528,10 +528,11 @@ private fun GroupItem(
     val unmountFg = if (isInDarkTheme) Color.Black.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.8f)
 
     val userId = group.uid / 100000
-    val tags = remember(group.grantedBackends, group.shouldUmount, group.anyCustom, userId) {
+    // 原先还有一个 UMOUNT 标签（条件 group.shouldUmount）。该标志恒为 false、
+    // 标签从未显示过，已随字段一起删除。
+    val tags = remember(group.grantedBackends, group.anyCustom, userId) {
         buildList {
             group.grantedBackends.forEach { add(StatusMeta(it.displayName, rootBg, rootFg)) }
-            if (group.shouldUmount) add(StatusMeta("UMOUNT", unmountBg, unmountFg))
             if (group.anyCustom) add(StatusMeta("CUSTOM", bg, fg))
             if (userId != 0) add(StatusMeta("USER $userId", bg, fg))
         }

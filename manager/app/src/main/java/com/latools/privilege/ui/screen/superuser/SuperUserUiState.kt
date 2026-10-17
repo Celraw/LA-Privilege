@@ -15,7 +15,12 @@ data class GroupedApps(
     val primary: AppInfo,
     val anyAllowSu: Boolean,
     val anyCustom: Boolean,
-    val shouldUmount: Boolean,
+    /*
+     * 这里原有 `shouldUmount: Boolean` —— 表示"该应用需要卸载命名空间里的内核模块"，
+     * 它在 Shizuku/Dhizuku 路径下恒为 false（没有任何东西挂载到应用命名空间），
+     * 对应的 "UMOUNT" 状态标签因此**永远不会显示**。连同 PrivilegeApi.uidShouldUmount
+     * 一起删掉了：留一个永远为 false 的标志，会让读代码的人以为这个状态真的可能发生。
+     */
     val ownerName: String? = null,
     val matchedIdentifiers: Set<String> = emptySet(),
     /** Backends any app in this group currently holds. */

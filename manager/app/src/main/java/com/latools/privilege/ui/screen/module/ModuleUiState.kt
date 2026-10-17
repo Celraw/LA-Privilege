@@ -51,11 +51,18 @@ data class ModuleUiState(
     val sortEnabledFirst: Boolean = false,
     val sortActionFirst: Boolean = false,
     val checkModuleUpdate: Boolean = true,
-    val magiskInstalled: Boolean = false,
+    val privilegeConnected: Boolean = true,
+    /** 原「在线插件市场」入口，市场已移除（它连的是 KernelSU 官方源），恒为 false。 */
+    val repoEntryVisible: Boolean = false,
     val confirmDialogState: ModuleConfirmDialogState? = null,
 ) {
+    /**
+     * 插件根目录在 shell 应用的数据目录（/data/user_de/0/com.android.shell/...）里，
+     * 只有 Shizuku/Dhizuku 连接可用时才读得到。本版本已无 Root，原来「装了 Magisk 就
+     * 禁用整个页面」的判断随之失效，改为按提权连接状态决定是否给出安装入口。
+     */
     val installButtonVisible: Boolean
-        get() = !magiskInstalled
+        get() = privilegeConnected
 }
 
 @Immutable

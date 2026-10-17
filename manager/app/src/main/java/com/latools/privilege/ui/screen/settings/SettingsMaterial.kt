@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.Info
@@ -147,6 +148,21 @@ fun SettingPagerMaterial(
                                 Icon(
                                     Icons.Filled.BugReport,
                                     stringResource(id = R.string.send_log)
+                                )
+                            },
+                        )
+                    },
+                    {
+                        SegmentedListItem(
+                            onClick = actions.onDeployRish,
+                            headlineContent = { Text(stringResource(id = R.string.settings_rish)) },
+                            supportingContent = {
+                                Text(stringResource(id = R.string.settings_rish_summary))
+                            },
+                            leadingContent = {
+                                Icon(
+                                    Icons.Filled.Build,
+                                    stringResource(id = R.string.settings_rish)
                                 )
                             },
                         )

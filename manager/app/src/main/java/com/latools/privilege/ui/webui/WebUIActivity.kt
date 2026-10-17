@@ -36,11 +36,14 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 class WebUIActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
+        // super.onCreate 必须最先调用：enableEdgeToEdge() 要动 window，
+        // 而 window 只有在 attach 之后才有意义。顺序反了在部分 ROM 上会抛
+        // "WindowManager: Cannot add window" 之类的异常，且报错点离真正原因很远。
+        super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-
-        super.onCreate(savedInstanceState)
 
         setContent {
             val context = LocalContext.current
