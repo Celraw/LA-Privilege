@@ -239,6 +239,97 @@ internal object CommandPolicy {
     private fun isPackageChar(c: Char?): Boolean =
         c != null && (c.isLetterOrDigit() || c == '_' || c == '.')
 
+    // ---------------------------------------------------------------- 危险命令
+    //
+    // 「危险命令」与上面的「篡改」是两回事：
+    //   · 篡改 = 有人在动**我们**的安全状态（针对我们）；
+    //   · 危险 = 这条命令**本身**就能把设备搞坏，与它针对谁无关。
+    //
+    // 目标场景：某个应用借我们的特权通道去写分区、改系统目录、关 SELinux。
+    // 这类操作一次就够把手机变砖，所以**不做目标判断，命中即拦**。
+
+    /**
+     * 是否是"能搞坏设备"的命令。
+     *
+     * 判定刻意保守（宁可少拦一类，也不要误伤常用命令）：
+     * 只收**明确指向分区/系统目录/内核安全开关**的写法，
+     * 不做"包含 rm 就危险"这种宽泛匹配 —— 那样连 `rm -f /data/local/tmp/x` 都会中招。
+     */
+    fun isDangerousCommand(command: String): Boolean {
+        val lowered = command.lowercase().replace(WHITESPACE, " ")
+
+        /*
+         * 1) 写块设备。
+         *
+         * 关键区分：**写**才危险，**读**是大量正常命令的日常（`ls /dev/block/by-name`、
+         * `cat /proc/partitions`）。所以要求出现明确的写形态：
+         * `of=/dev/block/…`、`> /dev/block/…`、`>> /dev/block/…`。
+         */
+        if (WRITE_BLOCK_DEVICE_MARKERS.any { lowered.contains(it) }) return true
+
+        // 2) 格式化 / 建文件系统：只有作用在块设备上才算（对镜像文件 mkfs 是常见操作）
+        if (lowered.contains(MENTIONS_BLOCK_DEVICE) && FORMAT_VERBS.any { lowered.contains(it) }) return true
+
+        // 3) 把系统分区重新挂成可写（之后就可能被任意改写）
+        if (lowered.contains("mount ") && lowered.contains("remount") &&
+            (lowered.contains(" rw") || lowered.contains(",rw")) &&
+            SYSTEM_PARTITIONS.any { it in lowered }
+        ) return true
+
+        // 4) 删系统目录
+        if (lowered.contains("rm ") && SYSTEM_PARTITIONS.any { it in lowered }) return true
+
+        // 5) 关掉 SELinux（一关整个设备的强制访问控制就失效）
+        if (lowered.contains("setenforce 0") || lowered.contains("setenforce permissive")) {
+            return true
+        }
+
+        return false
+    }
+
+    private const val MENTIONS_BLOCK_DEVICE = "/dev/block/"
+
+    /**
+     * 写块设备的写法。
+     *
+     * 只认"目标"位置（`of=` / 重定向），不认裸的 `/dev/block/` ——
+     * 否则 `ls /dev/block/by-name` 这种只读命令会被误拦。
+     */
+    private val WRITE_BLOCK_DEVICE_MARKERS = listOf(
+        "of=/dev/block/",
+        "of= /dev/block/",
+        ">/dev/block/",
+        "> /dev/block/",
+    )
+
+    /** 系统分区 / 刷机相关目录。注意都带前导 `/`，匹配时直接用。 */
+    private val SYSTEM_PARTITIONS = listOf(
+        "/system", "/system_root", "/vendor", "/product", "/system_ext",
+        "/boot", "/init_boot", "/dtbo", "/vbmeta", "/persist", "/efs",
+        "/modem", "/metadata", "/data/adb",
+    )
+
+    private val FORMAT_VERBS = listOf("mkfs", "mke2fs", "e2fsck -y")
+
+    // ------------------------------------------------- 冻结系统应用（按设备名单）
+    //
+    // 系统应用被停用/冻结，后果不是"某个 App 用不了"，而是可能导致系统功能异常、
+    // 甚至开机异常。所以这条规则保护的是**设备本身**，名单必须来自设备
+    // （`FLAG_SYSTEM | FLAG_UPDATED_SYSTEM_APP` 实时枚举），不能写死。
+
+    /**
+     * 命令是否在**冻结/停用系统应用**。
+     *
+     * @param systemPackages 设备上的系统应用包名（由 [CommandGuard] 实时枚举后传入）
+     * @return 命中的系统应用包名；没有命中返回 null
+     */
+    fun findSystemAppTarget(command: String, systemPackages: Set<String>): String? {
+        if (systemPackages.isEmpty()) return null
+        if (!isDestructive(command)) return null
+        val lowered = command.lowercase().replace(WHITESPACE, " ")
+        return systemPackages.firstOrNull { containsPackage(lowered, it.lowercase()) }
+    }
+
     /** base64 候选：够长才可能是载荷；太短的串解出来都是噪声。 */
     private val BASE64_TOKEN = Regex("[A-Za-z0-9+/]{16,}={0,2}")
 

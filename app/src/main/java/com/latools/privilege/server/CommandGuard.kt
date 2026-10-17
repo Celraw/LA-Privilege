@@ -305,6 +305,65 @@ object CommandGuard {
     /** 当前生效的受保护包（初始化名单 + 运行时名单）。 */
     fun protectedSnapshot(): Set<String> = effectiveProtected()
 
+    // ------------------------------------------------ 系统应用名单（按设备枚举）
+
+    /** 系统应用包名缓存；首次用到时才枚举（避免进程启动时扫一遍包列表）。 */
+    @Volatile
+    private var systemPackagesCache: Set<String> = emptySet()
+
+    /** 缓存时间戳，用于定期重建（用户可能在两次之间安装了系统应用更新）。 */
+    @Volatile
+    private var systemPackagesStamp: Long = 0L
+
+    /** 缓存有效期：系统应用集合很少变，一分钟重建一次足够。 */
+    private const val SYSTEM_PACKAGES_TTL_MS = 60_000L
+
+    /**
+     * 设备上的**系统应用**包名集合。
+     *
+     * ## 为什么必须实时枚举，不能写死
+     *
+     * 不同 ROM 的系统应用集合差很大（MIUI/HyperOS 有自己一大套），写死一份必然
+     * 要么漏掉真正需要保护的系统应用、要么把普通应用当成系统应用误伤。
+     * 所以这里用 `FLAG_SYSTEM | FLAG_UPDATED_SYSTEM_APP` 从设备上现取 ——
+     * 也就是"受保护方由设备自己提供"。
+     *
+     * ## 为什么带缓存
+     *
+     * `check()` 是每条命令都要走的热路径，而枚举包列表要跨进程问 PackageManager。
+     * 用 60s 的 TTL：既不会每条命令都问，也不会长期用一份过期名单。
+     *
+     * 枚举失败时返回空集合 —— 方向是"少拦"，因为拿不到名单时把命令全拒会直接
+     * 让所有应用瘫掉；而且危险命令那条规则不依赖这个名单，仍然生效。
+     */
+    private fun systemPackages(): Set<String> {
+        val now = System.currentTimeMillis()
+        if (now - systemPackagesStamp < SYSTEM_PACKAGES_TTL_MS) return systemPackagesCache
+
+        // flags 传 0 即可：getInstalledPackages 默认就带 applicationInfo，
+        // 而我们要的正是 applicationInfo.flags 里的 FLAG_SYSTEM 位。
+        val flags = 0L
+        val packages = runCatching {
+            PackageManagerApis.getInstalledPackagesNoThrow(flags, USER_ID)
+                .asSequence()
+                .filter { info ->
+                    val ai = info.applicationInfo ?: return@filter false
+                    (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                        (ai.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                }
+                .mapNotNull { it.packageName }
+                .toSet()
+        }.getOrElse {
+            Log.w(TAG, "cannot enumerate system packages", it)
+            emptySet()
+        }
+
+        systemPackagesCache = packages
+        systemPackagesStamp = now
+        Log.i(TAG, "system packages enumerated -> ${packages.size}")
+        return packages
+    }
+
     /**
      * 「完全信任」的包名集合 —— 用户显式授权的、以及同签名家族的成员。
      *
@@ -505,6 +564,50 @@ object CommandGuard {
         refreshTrustedFromSharedFile()
 
         /*
+         * 受保护包只需要算一次：下面三条规则（危险命令的通知对象、篡改、目标匹配）都用它。
+         * 原先在篡改分支里现算，现在提到前面，避免每条命令重复计算集合。
+         */
+        val protectedNow = effectiveProtected()
+
+        /*
+         * 危险命令：命中即拦，**不看目标**。
+         *
+         * 与下面的"篡改"规则分开是有意的：
+         *   · 篡改 = 有人在动**我们**（针对我们）；
+         *   · 危险 = 这条命令本身就能把设备搞坏（写分区、格式化、关 SELinux）。
+         * 后者一次就够变砖，所以不做目标判断。
+         */
+        if (CommandPolicy.isDangerousCommand(full)) {
+            val reason = "命令被拦截：包含危险操作（写分区/格式化/改系统分区为可写/关 SELinux）" +
+                "（调用方 ${caller ?: "uid=$uid"}）"
+            Log.w(TAG, DENY_PREFIX + reason + " cmd=" + full.take(300))
+            CommandAudit.record("guard", uid, caller, full, "BLOCKED(dangerous)")
+            BlockedEventNotifier.notify(
+                target = protectedNow.firstOrNull() ?: effectiveProtected().firstOrNull().orEmpty(),
+                command = full, uid = uid, caller = caller,
+            )
+            throw SecurityException(DENY_PREFIX + reason)
+        }
+
+        /*
+         * 冻结/停用**系统应用**：拦。
+         *
+         * 保护对象是设备本身 —— 系统应用被停用可能导致系统功能异常甚至起不来。
+         * 名单来自设备实时枚举（[systemPackages]），不写死：
+         * 不同 ROM 的系统应用集合差很多，写死一份必然要么漏、要么误伤。
+         */
+        CommandPolicy.findSystemAppTarget(full, systemPackages())?.let { sysTarget ->
+            val reason = "命令被拦截：不允许停用/冻结系统应用 $sysTarget" +
+                "（调用方 ${caller ?: "uid=$uid"}）"
+            Log.w(TAG, DENY_PREFIX + reason + " cmd=" + full.take(300))
+            CommandAudit.record("guard", uid, caller, full, "BLOCKED(system-app=$sysTarget)")
+            BlockedEventNotifier.notify(
+                target = sysTarget, command = full, uid = uid, caller = caller,
+            )
+            throw SecurityException(DENY_PREFIX + reason)
+        }
+
+        /*
          * 按**意图**拦截「改我们自己人安全状态」的命令。
          *
          * 为什么不能只靠下面的 findTarget：关无障碍、改输入法这类手法**不出现我们的包名**
@@ -512,7 +615,6 @@ object CommandGuard {
          * 所以这里看动作 + 敏感设置键；**动词类额外要求点名受保护包** ——
          * 否则会把第三方 Shizuku 应用管理它自己的正常操作也拦掉（真机故障）。
          */
-        val protectedNow = effectiveProtected()
         if (CommandPolicy.isSecurityTamper(full, protectedNow)) {
             // 能指名道姓就指（命令里出现了受保护包名）；否则退化成"受保护家族"里的一员 ——
             // 弹窗至少要告诉用户"有人想动你们的安全设置"，而不是抛个没有对象的名词。

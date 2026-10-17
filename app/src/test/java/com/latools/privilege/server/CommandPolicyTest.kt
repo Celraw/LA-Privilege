@@ -301,4 +301,63 @@ class CommandPolicyTest {
         assertNull(CommandPolicy.findTarget("", protected))
         assertNull(CommandPolicy.findTarget("am force-stop com.latools.app", emptySet()))
     }
+
+    // ------------------------------------------------------------ 危险命令
+
+    @Test
+    fun `writing block devices, formatting and disabling selinux are dangerous`() {
+        // 写块设备
+        assertTrue(CommandPolicy.isDangerousCommand("dd if=/sdcard/x.img of=/dev/block/by-name/boot"))
+        assertTrue(CommandPolicy.isDangerousCommand("cat /sdcard/x.img > /dev/block/by-name/recovery"))
+        // 格式化
+        assertTrue(CommandPolicy.isDangerousCommand("mkfs.ext4 /dev/block/by-name/userdata"))
+        // 系统分区改可写
+        assertTrue(CommandPolicy.isDangerousCommand("mount -o remount,rw /system"))
+        // 删系统目录
+        assertTrue(CommandPolicy.isDangerousCommand("rm -rf /system/app"))
+        // 关 SELinux
+        assertTrue(CommandPolicy.isDangerousCommand("setenforce 0"))
+    }
+
+    @Test
+    fun `reading block devices and normal file ops are not dangerous`() {
+        // 只读不危险 —— 大量正常命令会 ls/cat 这些路径
+        assertFalse(CommandPolicy.isDangerousCommand("ls -l /dev/block/by-name"))
+        assertFalse(CommandPolicy.isDangerousCommand("cat /proc/partitions"))
+        assertFalse(CommandPolicy.isDangerousCommand("dd if=/sdcard/a.img of=/sdcard/b.img"))
+        // 正常临时文件操作不该被当成"删系统目录"
+        assertFalse(CommandPolicy.isDangerousCommand("rm -f /data/local/tmp/latools-privilege/x"))
+        assertFalse(CommandPolicy.isDangerousCommand("getenforce"))
+    }
+
+    // ------------------------------------------------ 冻结系统应用（按设备名单）
+
+    @Test
+    fun `freezing a system app is blocked`() {
+        val systemApps = setOf("com.android.systemui", "com.android.settings")
+        assertEquals(
+            "com.android.systemui",
+            CommandPolicy.findSystemAppTarget("pm disable-user com.android.systemui", systemApps),
+        )
+        assertEquals(
+            "com.android.settings",
+            CommandPolicy.findSystemAppTarget("pm suspend com.android.settings", systemApps),
+        )
+        assertEquals(
+            "com.android.systemui",
+            CommandPolicy.findSystemAppTarget("am force-stop com.android.systemui", systemApps),
+        )
+    }
+
+    @Test
+    fun `freezing a normal app or merely reading system apps is allowed`() {
+        val systemApps = setOf("com.android.systemui")
+        // 普通应用不归这条规则管（由受保护名单决定）
+        assertNull(CommandPolicy.findSystemAppTarget("pm disable-user com.other.tool", systemApps))
+        // 只读不算冻结
+        assertNull(CommandPolicy.findSystemAppTarget("pm list packages com.android.systemui", systemApps))
+        assertNull(CommandPolicy.findSystemAppTarget("dumpsys package com.android.systemui", systemApps))
+        // 名单为空时不做判定（方向：少拦，避免把所有应用拦死）
+        assertNull(CommandPolicy.findSystemAppTarget("pm disable-user com.android.systemui", emptySet()))
+    }
 }
