@@ -146,6 +146,18 @@ class LaToolsService : Service() {
                 Log.w(TAG, "setUninstallBlocked: invalid package '$packageName' from $caller")
                 return false
             }
+            /*
+             * 只允许拦"我们自己人"（模块自身 + 同签名家族）。
+             *
+             * `setUninstallBlocked` 对 device owner 是全权的 —— 能拦任意包，包括系统应用。
+             * 而调用方工具箱只是个普通应用：万一被二次打包/注入，或以后加个
+             * "帮我保护这个应用"的功能，就能拿着设备所有者权限去拦任何东西。
+             * 权限不该比职责大，所以这里把目标收窄到本功能的真实用途。
+             */
+            if (!isOwnPackage(target)) {
+                Log.w(TAG, "setUninstallBlocked: refused non-family package '$target' (caller=$caller)")
+                return false
+            }
             val ok = SelfProtection.setUninstallBlocked(this@LaToolsService, target, blocked)
             Log.i(TAG, "setUninstallBlocked $target -> $blocked (ok=$ok, caller=$caller)")
             return ok
@@ -156,6 +168,19 @@ class LaToolsService : Service() {
             val target = packageName?.trim().orEmpty()
             if (target.isEmpty()) return false
             return SelfProtection.isUninstallBlocked(this@LaToolsService, target)
+        }
+
+        /**
+         * 该包是否属于"我们自己人"：模块自身，或与本模块同签名的家族应用。
+         *
+         * 只用于限制防卸载的作用域 —— 安全边界仍由 [requireFamily] 负责，
+         * 所以这里用注册表即可，不必逐次校验签名。
+         */
+        private fun isOwnPackage(target: String): Boolean {
+            if (target == packageName) return true
+            return runCatching { FamilyRegistry.packages(this@LaToolsService) }
+                .getOrDefault(emptySet())
+                .contains(target)
         }
 
         /**
