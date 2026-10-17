@@ -239,8 +239,15 @@ private fun StatusCard(
                                 Spacer(Modifier.height(1.dp))
                                 Text(
                                     text = when (state.activeBackend) {
+                                        /*
+                                         * uid 0 说明服务端是借设备已有 root 拉起来的
+                                         * （激活页的「用 Root 一键激活」），
+                                         * 这时说"以 ADB shell 身份执行"就是错的。
+                                         */
                                         PrivilegeBackend.SHIZUKU -> stringResource(
-                                            R.string.home_backend_role_shizuku, state.backendUid
+                                            if (state.backendUid == 0) R.string.home_backend_role_root
+                                            else R.string.home_backend_role_shizuku,
+                                            state.backendUid,
                                         )
                                         PrivilegeBackend.DHIZUKU -> stringResource(
                                             R.string.home_backend_role_dhizuku, state.backendUid

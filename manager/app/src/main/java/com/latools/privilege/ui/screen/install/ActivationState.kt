@@ -16,6 +16,7 @@ import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilege.PrivilegeStatus
 import com.latools.privilege.privilege.ServerActivator
 import moe.shizuku.manager.starter.Starter
+import moe.shizuku.manager.utils.EnvironmentUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,10 +36,22 @@ class ActivationState(
     val ownerResult: DeviceOwnerManager.ActivationResult?,
     /** True once a wireless-debugging pairing has stored our adb key. */
     val wirelessPaired: Boolean,
+    /**
+     * 设备上是否存在可用的 root（Magisk / KernelSU / APatch …）。
+     *
+     * 为 true 时页面顶部会出现「一键激活（Root）」—— 这是三条路里唯一真正的
+     * 一步操作：借设备已有的 root 把服务端拉起来，再在 root 管理器弹窗里点允许。
+     */
+    val rootAvailable: Boolean,
+    /** root 管理器叫什么（Magisk/KernelSU/APatch），取不到为 null。仅用于文案。 */
+    val rootManagerName: String?,
+    /** 最近一次 root 激活的失败原因；成功或未尝试过为 null。 */
+    val rootError: String?,
     val copyCommand: () -> Unit,
     val refresh: () -> Unit,
     val toggleShizuku: () -> Unit,
     val activateWireless: () -> Unit,
+    val activateRoot: () -> Unit,
     val activateOwner: () -> Unit,
     val deactivateOwner: () -> Unit,
 )
@@ -54,6 +67,15 @@ fun rememberActivationState(): ActivationState {
     var ownerResult by remember { mutableStateOf<DeviceOwnerManager.ActivationResult?>(null) }
     var isOwner by remember { mutableStateOf(DeviceOwnerManager.isDeviceOwner) }
     var wirelessPaired by remember { mutableStateOf(WirelessAdbStarter.isPaired(context)) }
+    var rootError by remember { mutableStateOf<String?>(null) }
+
+    /*
+     * root 检测只在进页面时做一次：它只是看几个固定路径上的文件存不存在，
+     * 不会触发任何授权弹窗（真正执行 su 是在用户点「一键激活」时）。
+     */
+    val rootAvailable = remember { EnvironmentUtils.isRooted() }
+    val rootManager = remember { EnvironmentUtils.rootManagerName() }
+
     val command = remember { "adb shell ${Starter.internalCommand}" }
 
     return ActivationState(
@@ -63,6 +85,9 @@ fun rememberActivationState(): ActivationState {
         busy = busy,
         ownerResult = ownerResult,
         wirelessPaired = wirelessPaired,
+        rootAvailable = rootAvailable,
+        rootManagerName = rootManager,
+        rootError = rootError,
         copyCommand = { clipboard.setText(AnnotatedString(command)) },
         refresh = { PrivilegeManager.refresh() },
         toggleShizuku = {
@@ -94,6 +119,28 @@ fun rememberActivationState(): ActivationState {
                     }
                 } finally {
                     wirelessPaired = WirelessAdbStarter.isPaired(context)
+                    busy = false
+                }
+            }
+        },
+        activateRoot = {
+            scope.launch {
+                busy = true
+                rootError = null
+                try {
+                    /*
+                     * 这一步会弹出 root 管理器的授权框，用户点「允许」后 su 才返回。
+                     * 所以界面必须提前进入 busy 状态，否则看起来像没反应。
+                     */
+                    val result = ServerActivator.startViaRoot()
+                    if (result.isSuccess) {
+                        // su 返回 ≠ 服务端就绪，必须等它真的连上
+                        ServerActivator.awaitServer()
+                    } else {
+                        rootError = result.exceptionOrNull()?.message
+                    }
+                } finally {
+                    PrivilegeManager.refresh()
                     busy = false
                 }
             }

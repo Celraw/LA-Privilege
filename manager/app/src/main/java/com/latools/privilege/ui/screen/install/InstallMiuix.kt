@@ -182,6 +182,42 @@ internal fun ActivationScreenMiuix(
                             )
                         }
 
+                        // ---- 方式零：用设备已有的 root，一键激活 ----
+                        /*
+                         * 只有"设备已 root"且"还没激活"时才出现。
+                         *
+                         * 为什么放最前面：三条路里只有它是真正一步的（点一下 +
+                         * 在 root 管理器里点允许）。无线调试要配对、电脑命令要插线，
+                         * 既然设备本来就有 root，就不该让用户去走那些麻烦路。
+                         *
+                         * 已激活后不再显示：那时再点一次没有意义。
+                         */
+                        if (state.rootAvailable && !state.status.connected) {
+                            SectionLabel(stringResource(R.string.activation_way_root))
+
+                            BasicComponent(
+                                title = state.rootManagerName?.let {
+                                    stringResource(R.string.activation_root_title, it)
+                                } ?: stringResource(R.string.activation_root_title_generic),
+                                summary = when {
+                                    state.busy -> stringResource(R.string.activation_root_requesting)
+                                    state.rootError != null ->
+                                        stringResource(R.string.activation_root_failed, state.rootError)
+                                    else -> stringResource(R.string.activation_root_summary)
+                                },
+                                onClick = if (state.busy) null else state.activateRoot,
+                            )
+                            TextButton(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                text = stringResource(R.string.activation_root_action),
+                                enabled = !state.busy,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                onClick = state.activateRoot,
+                            )
+                        }
+
                         // ---- 方式一：无线调试，两步 ----
                         SectionLabel(stringResource(R.string.activation_way_wireless))
 

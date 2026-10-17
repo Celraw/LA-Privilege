@@ -39,4 +39,19 @@
     <string name="activation_pair_done">已配对，可以执行第 2 步了。</string>
     <string name="activation_adb_summary">在电脑上执行一次即可，之后内置服务端会自己常驻，不用再连电脑。</string>
     <string name="activation_busy">正在处理…</string>
+
+    <!--
+      用设备已有的 root 一键激活。
+
+      这是三条路里唯一真正"一步"的：设备已经被 Magisk / KernelSU / APatch 之类
+      root 过，那么借那份 root 直接拉起服务端即可 —— 用户只需点一下，
+      再在 root 管理器的授权弹窗里点「允许」。
+    -->
+    <string name="activation_way_root">推荐 · 用设备已有的 Root 一键激活</string>
+    <string name="activation_root_summary">通过设备现有的 root 管理器一键拉起内置服务端，不需要电脑，也不需要无线调试配对。</string>
+    <string name="activation_root_title">Root（%1$s）</string>
+    <string name="activation_root_title_generic">Root</string>
+    <string name="activation_root_action">用 Root 一键激活</string>
+    <string name="activation_root_requesting">正在请求 root 权限… 请在 root 管理器里点「允许」</string>
+    <string name="activation_root_failed">Root 激活失败：%1$s</string>
 </resources>

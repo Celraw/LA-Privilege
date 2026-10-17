@@ -124,6 +124,11 @@
     <!-- Home status card: which provider is actually active, and as whom it runs. -->
     <string name="home_backend_none">Not connected</string>
     <string name="home_backend_role_shizuku">Runs commands as the ADB shell (uid %1$d)</string>
+    <!--
+      用设备已有 root 一键激活后，服务端身份是 uid 0，不是 shell。
+      这时再显示"以 ADB shell 身份执行"就是错的，所以单独一条。
+    -->
+    <string name="home_backend_role_root">Runs commands as root (uid %1$d)</string>
     <string name="home_backend_role_dhizuku">Runs commands as the device owner (uid %1$d)</string>
     <string name="home_backend_role_none">No privilege provider is connected yet</string>
     <!-- Overview card under "Authorized apps": explains what the number counts. -->

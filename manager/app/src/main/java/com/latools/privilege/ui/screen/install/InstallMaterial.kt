@@ -102,6 +102,51 @@ internal fun ActivationScreenMaterial(
                 },
             )
 
+            // ---- 方式零：用设备已有的 root，一键激活 ----
+            /*
+             * 只有"设备已 root"且"还没激活"时才出现。
+             * 三条路里只有它是真正一步的（点一下 + 在 root 管理器里点允许），
+             * 所以放最前面；已激活后不再显示（再点没有意义）。
+             */
+            if (state.rootAvailable && !state.status.connected) {
+                SectionLabel(stringResource(R.string.activation_way_root))
+                SegmentedColumn(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    content = listOf(
+                        {
+                            SegmentedListItem(
+                                headlineContent = {
+                                    Text(
+                                        state.rootManagerName?.let {
+                                            stringResource(R.string.activation_root_title, it)
+                                        } ?: stringResource(R.string.activation_root_title_generic),
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        when {
+                                            state.busy -> stringResource(R.string.activation_root_requesting)
+                                            state.rootError != null ->
+                                                stringResource(R.string.activation_root_failed, state.rootError)
+                                            else -> stringResource(R.string.activation_root_summary)
+                                        },
+                                    )
+                                },
+                                trailingContent = {
+                                    if (state.busy) {
+                                        CircularProgressIndicator(Modifier.padding(8.dp))
+                                    } else {
+                                        TextButton(onClick = state.activateRoot) {
+                                            Text(stringResource(R.string.activation_root_action))
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                    ),
+                )
+            }
+
             // ---- 方式一：无线调试（两步）----
             SectionLabel(stringResource(R.string.activation_way_wireless))
             SegmentedColumn(

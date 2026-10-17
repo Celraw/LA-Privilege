@@ -110,6 +110,8 @@
     <!-- 首页状态卡：当前真正生效的权限提供方，以及它以什么身份运行 -->
     <string name="home_backend_none">未连接</string>
     <string name="home_backend_role_shizuku">以 ADB shell 身份执行命令（uid %1$d）</string>
+    <!-- 用设备已有 root 一键激活后身份是 uid 0，不是 shell，所以单独一条 -->
+    <string name="home_backend_role_root">以 root 身份执行命令（uid %1$d）</string>
     <string name="home_backend_role_dhizuku">以设备所有者身份执行命令（uid %1$d）</string>
     <string name="home_backend_role_none">尚未连接任何权限提供方</string>
     <!-- 总览页「已授权应用」卡片下的说明：这个数字在数什么 -->
