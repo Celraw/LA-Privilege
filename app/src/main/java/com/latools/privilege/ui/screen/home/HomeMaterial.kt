@@ -103,7 +103,7 @@ fun HomePagerMaterial(
             SystemInfoCard(systemInfo = state.systemInfo)
             Spacer(
                 Modifier.height(
-                    bottomInnerPadding + if (!PrivilegeApi.isFullFeatured())
+                    bottomInnerPadding + if (!state.connected)
                         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
                 )
             )

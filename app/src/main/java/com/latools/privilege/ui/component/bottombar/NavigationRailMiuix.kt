@@ -14,13 +14,14 @@ import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.latools.privilege.ui.util.rememberIsFullFeatured
 
 @Composable
 fun NavigationRailMiuix(
     navigationBadge: NavigationBadgeState,
     modifier: Modifier = Modifier,
 ) {
-    val fullFeatured = PrivilegeApi.isFullFeatured()
+    val fullFeatured = rememberIsFullFeatured()
     if (!fullFeatured) return
 
     val mainState = LocalMainPagerState.current

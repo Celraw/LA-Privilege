@@ -110,6 +110,7 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import com.latools.privilege.ui.util.rememberIsFullFeatured
 
 class MainActivity : ComponentActivity() {
 
@@ -282,12 +283,20 @@ fun MainScreen(
         pagerState = pagerState,
         animatePageChanges = !useNavigationRail,
     )
-    val isFullFeatured = PrivilegeApi.isFullFeatured()
+    val isFullFeatured = rememberIsFullFeatured()
     val pagerMode = PagerInterceptionMode.entries.getOrElse(pagerInterceptionMode) {
         PagerInterceptionMode.Native
     }
     val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxisInterceptor
-    var userScrollEnabled by remember(isFullFeatured) { mutableStateOf(isFullFeatured) }
+    /*
+     * 没有特权后端时：底部导航不渲染、也不允许左右滑动。
+     *
+     * 原先这里是 `var ... by remember(isFullFeatured) { mutableStateOf(isFullFeatured) }`
+     * —— 一个从未被修改过的可变状态，只会在 key 变化时重置，属于多余的中间层。
+     * 直接由 isFullFeatured 派生即可：它已经是可观测的（见 rememberIsFullFeatured），
+     * 状态一变这里自然跟着变。
+     */
+    val userScrollEnabled = isFullFeatured
 
     val enableNavigationBadge = LocalEnableNavigationBadge.current
     val badgeEnabled = enableNavigationBadge && isFullFeatured

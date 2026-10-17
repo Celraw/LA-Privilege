@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.latools.privilege.ui.util.rememberIsFullFeatured
 
 @Composable
 fun BottomBarMiuix(
@@ -47,7 +48,7 @@ fun BottomBarMiuix(
     navigationBadge: NavigationBadgeState,
     modifier: Modifier,
 ) {
-    val fullFeatured = PrivilegeApi.isFullFeatured()
+    val fullFeatured = rememberIsFullFeatured()
     if (!fullFeatured) return
 
     val mainState = LocalMainPagerState.current

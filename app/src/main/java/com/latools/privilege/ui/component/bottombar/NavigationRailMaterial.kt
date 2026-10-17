@@ -41,13 +41,14 @@ import com.latools.privilege.PrivilegeApi
 import com.latools.privilege.R
 import com.latools.privilege.data.repository.SettingsRepositoryImpl
 import com.latools.privilege.ui.LocalMainPagerState
+import com.latools.privilege.ui.util.rememberIsFullFeatured
 
 @Composable
 fun NavigationRailMaterial(
     navigationBadge: NavigationBadgeState,
     modifier: Modifier = Modifier,
 ) {
-    val fullFeatured = PrivilegeApi.isFullFeatured()
+    val fullFeatured = rememberIsFullFeatured()
     if (!fullFeatured) return
 
     val mainPagerState = LocalMainPagerState.current
