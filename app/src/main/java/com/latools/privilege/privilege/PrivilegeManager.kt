@@ -10,6 +10,7 @@ import com.latools.privilege.grant.GrantStore
 import com.rosan.dhizuku.api.DhizukuRequestPermissionListener
 import kotlinx.coroutines.Dispatchers
 import com.latools.privilege.server.CommandGuard
+import com.latools.privilege.server.TrustedPackageStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -500,13 +501,22 @@ object PrivilegeManager {
         }
         _grantRevision.value++
         Log.i(TAG, "setAppTrusted uid=$uid trusted=$trusted")
-        // 推送给本进程与……服务端那份由 FamilyPolicy/启动同步负责（服务端不监听本地存储）。
-        // 这里先保证**本进程**的守卫立刻跟上：模块应用进程也有一个 CommandGuard 实例。
-        runCatching {
-            CommandGuard.installTrusted(
-                grants.all().filter { it.trusted }.map { it.packageName }.filter { it.isNotBlank() }.toSet(),
-            )
-        }.onFailure { Log.w(TAG, "cannot push trusted packages to guard", it) }
+        // 推送给本进程与服务端两处：
+        //   · 本进程：模块应用进程也有一个 CommandGuard 实例（PrivilegeService.guardCommand 用）；
+        //   · 服务端：uid 2000 的进程读不到本进程内存，必须落共享文件（见 TrustedPackageStore）。
+        //
+        // 原先这里只做了前者，注释还写着"服务端那份由其它地方负责" —— 但**没有任何地方负责**，
+        // 于是用户点了「完全信任」却照样被服务端拦截。这是真机报过来的故障。
+        val trusted = runCatching {
+            grants.all().filter { it.trusted }
+                .map { it.packageName }
+                .filter { it.isNotBlank() }
+                .toSet()
+        }.getOrDefault(emptySet())
+        runCatching { CommandGuard.installTrusted(trusted) }
+            .onFailure { Log.w(TAG, "cannot push trusted packages to local guard", it) }
+        runCatching { TrustedPackageStore.publishForServer(trusted) }
+            .onFailure { Log.w(TAG, "cannot publish trusted packages to server", it) }
         return true
     }
 

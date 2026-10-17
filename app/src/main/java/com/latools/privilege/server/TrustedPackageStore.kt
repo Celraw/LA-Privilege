@@ -35,7 +35,27 @@ internal object TrustedPackageStore {
     private const val TAG = "TrustedPackageStore"
 
     /**
-     * 从 [GrantStore] 读出所有被标记「完全信任」的包名，装进 [CommandGuard]。
+     * 「完全信任」名单的**跨进程共享文件**。
+     *
+     * ## 为什么非得落一个文件（这是修过的真机故障）
+     *
+     * 拦截发生在 uid 2000 的**服务端进程**（`Service.newProcess`），而名单是应用进程
+     * 从 GrantStore 读出来的。`CommandGuard` 是 Kotlin `object` —— **每进程一份**，
+     * 所以应用进程 `installTrusted()` 对服务端那一份毫无影响：服务端的名单一直是空的，
+     * 于是「完全信任」对第三方应用**完全不生效**。
+     *
+     * 为什么不用 binder 推：那要在 vendored 的 Shizuku AIDL 上加方法，牵动整条协议；
+     * 而两个进程唯一需要的只是"一份几十字节的包名列表"。
+     *
+     * 为什么是 `/data/local/tmp`：app 进程写不了 uid 2000 能读的私有目录
+     * （`/data/data/<pkg>` 是 0700），而 `/data/local/tmp` 下的世界可读文件
+     * 两边都能访问 —— 应用进程用 shell 后端写，服务端（uid 2000）直接读。
+     */
+    internal const val SHARED_FILE = "/data/local/tmp/latools_privilege_trusted.txt"
+
+    /**
+     * 从 [GrantStore] 读出所有被标记「完全信任」的包名，装进 [CommandGuard]，
+     * 并写一份到 [SHARED_FILE] 供服务端进程读取。
      *
      * ## 家族成员为什么在 [FamilyPolicy] 那边就写进 GrantStore
      *
@@ -64,7 +84,35 @@ internal object TrustedPackageStore {
         }
 
         CommandGuard.installTrusted(trusted)
+        // 同步写一份给服务端进程（uid 2000）。写失败只记日志：
+        // 应用进程那份仍然生效，服务端会退回"只信家族"的保守状态，不会因此放行任何人。
+        publishForServer(trusted)
         Log.i(TAG, "trusted packages synced: ${trusted.size} -> $trusted")
         return trusted
+    }
+
+    /**
+     * 把名单写到共享文件，供 uid 2000 的服务端进程读取。
+     *
+     * 内容格式：每行一个包名，`#` 开头为注释。服务端按行解析，
+     * 所以这里**不写 JSON** —— 少一层解析就少一处可能对不上的地方。
+     */
+    internal fun publishForServer(trusted: Set<String>) {
+        val text = buildString {
+            appendLine("# 本文件由 LA 提权模块生成，供 uid 2000 的服务端进程读取「完全信任」名单。")
+            appendLine("# 手工修改会在下次同步时被覆盖。")
+            trusted.sorted().forEach { appendLine(it) }
+        }
+        val ok = runCatching {
+            com.latools.privilege.privilege.PrivilegeManager.writeFile(
+                SHARED_FILE,
+                text.toByteArray(),
+                append = false,
+            )
+        }.getOrElse {
+            Log.w(TAG, "cannot publish trusted list to server", it)
+            false
+        }
+        Log.i(TAG, "trusted list published to $SHARED_FILE -> $ok")
     }
 }

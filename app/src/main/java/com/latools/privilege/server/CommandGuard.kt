@@ -334,10 +334,56 @@ object CommandGuard {
     @Volatile
     private var trustedPackages: Set<String> = emptySet()
 
+    /**
+     * 共享文件最近一次被读取时的 lastModified。
+     *
+     * 与 [TrustedPackageStore] 里的路径必须一致；用来避免每条命令都重读文件
+     * （拦截是热路径）。
+     */
+    @Volatile
+    private var trustedFileStamp: Long = 0L
+
     /** 一次性替换「完全信任」名单（应用进程同步过来时调用）。 */
     fun installTrusted(packages: Set<String>) {
         trustedPackages = packages.filter { it.isNotBlank() }.toSet()
         Log.i(TAG, "trusted packages installed -> $trustedPackages")
+    }
+
+    /**
+     * 从共享文件刷新「完全信任」名单。
+     *
+     * ## 为什么需要（真机故障）
+     *
+     * `trustedPackages` 是进程内变量，而拦截发生在**另一个进程**（uid 2000 的服务端）。
+     * 应用进程 `installTrusted()` 之后，服务端那份仍然是空的 —— 于是用户点了
+     * "完全信任"却照样被拦，且日志上完全看不出原因（服务端只显示"名单为空"）。
+     *
+     * 共享文件由 [TrustedPackageStore] 用 shell 写入（app 进程写不了 uid 2000 能读的
+     * 私有目录，反过来 uid 2000 能读 `/data/local/tmp` 下的世界可读文件），
+     * 这是两个进程之间最省事、不需要新增 ABI 的通道。
+     *
+     * ## 为什么要按 mtime 缓存
+     *
+     * `check()` 在每条命令上都会调，直接读文件会让每条命令多一次 IO。
+     * 文件很小（几十字节），但拦截是热路径，按 mtime 判断"没变就不重读"值得。
+     */
+    private fun refreshTrustedFromSharedFile() {
+        runCatching {
+            val file = java.io.File(TrustedPackageStore.SHARED_FILE)
+            if (!file.exists()) return@runCatching
+            val modified = file.lastModified()
+            if (modified == trustedFileStamp) return@runCatching
+            trustedFileStamp = modified
+
+            val packages = file.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .toSet()
+            if (packages != trustedPackages) {
+                trustedPackages = packages
+                Log.i(TAG, "trusted packages refreshed from shared file -> $packages")
+            }
+        }.onFailure { Log.w(TAG, "cannot read trusted shared file", it) }
     }
 
     /** 当前「完全信任」名单（供诊断/界面展示）。 */
@@ -448,14 +494,26 @@ object CommandGuard {
         }
 
         /*
+         * 把最新名单从共享文件拉一次（见 [TrustedPackageStore]）。
+         *
+         * 为什么必须这样做：本对象是 Kotlin `object`，**每个进程一份**。
+         * 应用进程调用 `installTrusted()` 只改了它自己那份，而真正拦截命令的
+         * `Service.newProcess` 跑在 uid 2000 的服务端进程里 —— 那份 `trustedPackages`
+         * 一直是空集合，于是"完全信任"对第三方应用**完全不生效**（用户报的原话：
+         * "完全信任还是会拦截应用"）。共享文件是这两个进程之间唯一不需要新 ABI 的通道。
+         */
+        refreshTrustedFromSharedFile()
+
+        /*
          * 按**意图**拦截「改我们自己人安全状态」的命令。
          *
          * 为什么不能只靠下面的 findTarget：关无障碍、改输入法这类手法**不出现我们的包名**
          * （它只是把我们的服务从列表里删掉），包名匹配永远看不见它。
-         * 所以这里看动作：非自己人经我们的特权通道执行 pm revoke/grant/disable、
-         * appops set、settings put secure 敏感键、deviceidle whitelist - 等，一律拒绝。
+         * 所以这里看动作 + 敏感设置键；**动词类额外要求点名受保护包** ——
+         * 否则会把第三方 Shizuku 应用管理它自己的正常操作也拦掉（真机故障）。
          */
-        if (CommandPolicy.isSecurityTamper(full)) {
+        val protectedNow = effectiveProtected()
+        if (CommandPolicy.isSecurityTamper(full, protectedNow)) {
             // 能指名道姓就指（命令里出现了受保护包名）；否则退化成"受保护家族"里的一员 ——
             // 弹窗至少要告诉用户"有人想动你们的安全设置"，而不是抛个没有对象的名词。
             val tamperTarget = effectiveProtected()

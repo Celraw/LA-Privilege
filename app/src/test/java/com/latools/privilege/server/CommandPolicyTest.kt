@@ -236,12 +236,30 @@ class CommandPolicyTest {
 
     @Test
     fun `permission, appops and battery whitelist tampering is blocked`() {
-        assertTrue(CommandPolicy.isSecurityTamper("pm revoke com.latools.app android.permission.CAMERA"))
-        assertTrue(CommandPolicy.isSecurityTamper("pm grant com.latools.app android.permission.CAMERA"))
-        assertTrue(CommandPolicy.isSecurityTamper("appops set com.latools.app RUN_ANY_IN_BACKGROUND ignore"))
-        assertTrue(CommandPolicy.isSecurityTamper("cmd deviceidle whitelist -com.latools.app"))
-        assertTrue(CommandPolicy.isSecurityTamper("pm suspend com.latools.app"))
-        assertTrue(CommandPolicy.isSecurityTamper("dpm set-device-owner com.evil/.Admin"))
+        // 动词类规则要求**点名受保护包** —— 不点名就不算篡改（见下一条测试）。
+        val protected = setOf("com.latools.app")
+        assertTrue(CommandPolicy.isSecurityTamper("pm revoke com.latools.app android.permission.CAMERA", protected))
+        assertTrue(CommandPolicy.isSecurityTamper("pm grant com.latools.app android.permission.CAMERA", protected))
+        assertTrue(CommandPolicy.isSecurityTamper("appops set com.latools.app RUN_ANY_IN_BACKGROUND ignore", protected))
+        assertTrue(CommandPolicy.isSecurityTamper("cmd deviceidle whitelist -com.latools.app", protected))
+        assertTrue(CommandPolicy.isSecurityTamper("pm suspend com.latools.app", protected))
+    }
+
+    /**
+     * 回归：**别的应用管理它自己**，不该被我们拦掉。
+     *
+     * 真机故障：本模块同时是 Shizuku 服务端，第三方 Shizuku 工具执行
+     * `pm grant 自己的包 ...` / `appops set 自己的包 ...` 时被判成"篡改我们的安全状态"
+     * 而拦死。规则已收窄为"动词类必须点名受保护包"。
+     */
+    @Test
+    fun `other apps managing themselves is not our tampering`() {
+        val protected = setOf("com.latools.app")
+        assertFalse(CommandPolicy.isSecurityTamper("pm grant com.other.ime android.permission.WRITE_SECURE_SETTINGS", protected))
+        assertFalse(CommandPolicy.isSecurityTamper("appops set com.other.tool RUN_ANY_IN_BACKGROUND allow", protected))
+        assertFalse(CommandPolicy.isSecurityTamper("pm disable-user com.other.browser", protected))
+        // 没有受保护集合时，动词类一律不算篡改
+        assertFalse(CommandPolicy.isSecurityTamper("pm grant com.other.ime android.permission.CAMERA"))
     }
 
     @Test

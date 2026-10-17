@@ -160,16 +160,53 @@ internal object CommandPolicy {
      * 所以这里改成按**动作**判：只要调用方不是自己人，就不许通过我们的特权通道
      * 去写这些安全状态 —— 至于它想改谁，那是它自己的事，与我们无关。
      */
-    fun isSecurityTamper(command: String): Boolean {
+    /**
+     * 「篡改安全状态」类命令的判定。
+     *
+     * ## 为什么需要 [protectedPackages] 参数（真机故障修出来的）
+     *
+     * 原实现**完全按动作判、不看目标**，注释里写的是"至于它想改谁，那是它自己的事，
+     * 与我们无关"。那个假设在"本模块只是自家通道"时成立，但**本模块同时也是
+     * Shizuku 服务端** —— 所有持有 Shizuku 权限的应用都会经过这里，于是：
+     *
+     * ```
+     * 某输入法/自动化工具：pm grant 自己的包 某权限      → 被判 tamper，拦掉
+     * 某应用管理器：       appops set 自己的包 ...       → 被判 tamper，拦掉
+     * ```
+     *
+     * 这就是用户报告的"把某些软件的 Shizuku 误判成使用特权接口给拦了"。
+     *
+     * 所以规则拆成两半：
+     *  - **动词类**（pm grant / appops set / pm disable …）：只有在命令**点名了受保护包**
+     *    时才算篡改 —— 不点名就与我们无关，放行（仍会进审计）；
+     *  - **敏感设置键**（无障碍 / 通知读取 / 输入法 / VPN）：维持"出现就拦"，
+     *    因为这类攻击正是靠**省略**我们的服务名来生效的，按包名匹配永远看不见它。
+     *    代价是少数会写这些键的第三方工具仍会被拦 —— 用户可以在模块里对它们
+     *    单独开「完全信任」（那条路径的 bug 已一并修复）。
+     */
+    fun isSecurityTamper(
+        command: String,
+        protectedPackages: Set<String> = emptySet(),
+    ): Boolean {
         val lowered = command.lowercase().replace(WHITESPACE, " ")
-        if (TAMPER_VERBS.any { lowered.contains(it) }) return true
 
-        // settings 写入只在落到敏感键上才算篡改：`settings put system xxx` 之类的正常操作很多，
-        // 一刀切会把大量无害命令也拦掉。
+        /*
+         * 先判敏感设置键：这条不要求点名（省略式攻击），所以放在前面。
+         * `settings put system xxx` 之类的正常写法不会命中这些键。
+         */
         val isSettingsWrite = lowered.contains("settings put ") ||
             lowered.contains("settings delete ") ||
             lowered.contains("settings reset ")
-        return isSettingsWrite && SENSITIVE_SETTINGS_KEYS.any { lowered.contains(it) }
+        if (isSettingsWrite && SENSITIVE_SETTINGS_KEYS.any { lowered.contains(it) }) return true
+
+        /*
+         * 动词类：必须点名受保护包才算篡改。
+         *
+         * 这里用 [containsPackage]（带包名边界）而不是裸 `contains`，
+         * 理由见该函数的说明：`com.latools.app2` 不该被当成 `com.latools.app`。
+         */
+        if (protectedPackages.none { containsPackage(lowered, it.lowercase()) }) return false
+        return TAMPER_VERBS.any { lowered.contains(it) }
     }
 
     /** 改安全状态的动作。只要出现就拦（对非自己人而言，这些都只有恶意用途）。 */
