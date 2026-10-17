@@ -166,11 +166,12 @@ internal fun ActivationScreenMiuix(
                         )
 
                         /*
-                         * 只在**已连接**时给「取消激活」。
-                         * 未连接时不放激活按钮 —— 见文件顶部说明：
-                         * 那个按钮点了不会让任何东西可用。
+                         * 只在 **Shizuku 层真的生效** 时给「取消激活」。
+                         * 判断必须用 shizukuActive 而不是 status.connected：
+                         * 后者在只激活 Dhizuku 时也为 true，会在这里多出一个
+                         * "取消激活 Shizuku" 的按钮，点了还会把 Dhizuku 断掉。
                          */
-                        if (state.status.connected) {
+                        if (state.shizukuActive) {
                             TextButton(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -184,15 +185,13 @@ internal fun ActivationScreenMiuix(
 
                         // ---- 方式零：用设备已有的 root，一键激活 ----
                         /*
-                         * 只有"设备已 root"且"还没激活"时才出现。
+                         * 只有"设备已 root"且"Shizuku 层还没激活"时才出现。
                          *
-                         * 为什么放最前面：三条路里只有它是真正一步的（点一下 +
-                         * 在 root 管理器里点允许）。无线调试要配对、电脑命令要插线，
-                         * 既然设备本来就有 root，就不该让用户去走那些麻烦路。
-                         *
-                         * 已激活后不再显示：那时再点一次没有意义。
+                         * 为什么是 shizukuActive 而不是 status.connected：
+                         * 只激活了 Dhizuku 时 connected 为 true，但 Shizuku 层仍是空的，
+                         * 用户依然需要这条一键路径。用 connected 会把它错误地藏起来。
                          */
-                        if (state.rootAvailable && !state.status.connected) {
+                        if (state.rootAvailable && !state.shizukuActive) {
                             SectionLabel(stringResource(R.string.activation_way_root))
 
                             BasicComponent(
@@ -218,8 +217,16 @@ internal fun ActivationScreenMiuix(
                             )
                         }
 
-                        // ---- 方式一：无线调试，两步 ----
-                        SectionLabel(stringResource(R.string.activation_way_wireless))
+                        /*
+                         * Shizuku 层已经生效时，把"怎么把它拉起来"的两条路收起来。
+                         *
+                         * 理由：那时它们全是多余信息 —— 已经跑起来的东西，
+                         * 再让用户看"配对步骤""电脑命令"只会让页面显得又长又乱。
+                         * 需要重来时先「取消激活」，这些步骤就会重新出现。
+                         */
+                        if (!state.shizukuActive) {
+                            // ---- 方式一：无线调试，两步 ----
+                            SectionLabel(stringResource(R.string.activation_way_wireless))
 
                         BasicComponent(
                             title = stringResource(R.string.activation_step_pair),
@@ -293,6 +300,7 @@ internal fun ActivationScreenMiuix(
                                 }
                             },
                         )
+                        } // if (!state.shizukuActive)
                     }
 
                     // ---- Dhizuku 层 ----
@@ -387,7 +395,9 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun shizukuSummary(state: ActivationState): String = when {
-    state.status.connected -> stringResource(R.string.activation_state_shizuku_active, state.status.uid)
+    // ⚠️ 必须看"是不是 Shizuku 在生效"，不能只看 connected ——
+    // 只激活 Dhizuku 时 connected 也是 true，会误报 Shizuku 已激活。
+    state.shizukuActive -> stringResource(R.string.activation_state_shizuku_active, state.status.uid)
     state.status.shizukuGranted -> stringResource(R.string.activation_state_shizuku_ready)
     // 用「未激活 · 需要一次 ADB 启动」而不是笼统的简介：
     // 用户此刻最需要知道的是"还差什么"，不是"这是什么"。
@@ -396,7 +406,7 @@ private fun shizukuSummary(state: ActivationState): String = when {
 
 @Composable
 private fun dhizukuSummary(state: ActivationState): String = when {
-    state.isDeviceOwner -> stringResource(R.string.activation_state_owner_active)
+    state.dhizukuActive -> stringResource(R.string.activation_state_owner_active)
     state.ownerResult != null && !state.ownerResult.success -> stringResource(R.string.activation_dhizuku_summary)
     else -> stringResource(R.string.activation_state_owner_idle)
 }

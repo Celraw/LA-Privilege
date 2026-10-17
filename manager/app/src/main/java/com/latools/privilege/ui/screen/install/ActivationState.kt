@@ -15,6 +15,8 @@ import com.latools.privilege.privilege.DeviceOwnerManager
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilege.PrivilegeStatus
 import com.latools.privilege.privilege.ServerActivator
+import com.latools.privilege.privilege.isDhizukuActive
+import com.latools.privilege.privilege.isShizukuActive
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.utils.EnvironmentUtils
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +56,22 @@ class ActivationState(
     val activateRoot: () -> Unit,
     val activateOwner: () -> Unit,
     val deactivateOwner: () -> Unit,
-)
+) {
+    /**
+     * Shizuku 层是否**真的**在生效。
+     *
+     * ⚠️ 不能用 `status.connected` 代替：那个是"**任意**后端可用"。
+     * 只激活了 Dhizuku 时 `connected` 也是 true，于是 Shizuku 卡片会误报
+     * "已激活 · 当前身份 uid=xxx"（而那个 uid 其实是 Dhizuku 的）——
+     * 这是实际发生过的误显示。
+     *
+     * 判定逻辑抽在 [isShizukuActive] 里，并能被单测覆盖，避免以后又写回 connected。
+     */
+    val shizukuActive: Boolean get() = status.isShizukuActive()
+
+    /** Dhizuku 层是否真的在生效（理由同 [shizukuActive]）。 */
+    val dhizukuActive: Boolean get() = status.isDhizukuActive() || isDeviceOwner
+}
 
 @Composable
 fun rememberActivationState(): ActivationState {
@@ -91,7 +108,12 @@ fun rememberActivationState(): ActivationState {
         copyCommand = { clipboard.setText(AnnotatedString(command)) },
         refresh = { PrivilegeManager.refresh() },
         toggleShizuku = {
-            if (status.connected) {
+            /*
+             * 同样不能用 `status.connected`：Dhizuku 生效时它也为 true，
+             * 那样点这个按钮会去"停止"一个根本没在跑的 Shizuku 服务端，
+             * 却把 Dhizuku 的连接断掉。
+             */
+            if (status.isShizukuActive()) {
                 scope.launch {
                     busy = true
                     withContext(Dispatchers.IO) { ServerActivator.stopServer() }

@@ -90,8 +90,11 @@ internal fun ActivationScreenMaterial(
                             },
                         )
                     })
-                    // 只在已连接时给「取消激活」；未连接时那个按钮点了不会让任何东西可用
-                    if (state.status.connected) {
+                    // 只在 Shizuku 层真的生效时给「取消激活」。
+                    // 必须用 shizukuActive 而不是 status.connected：
+                    // 后者在只激活 Dhizuku 时也为 true，会多出一个
+                    // "取消激活 Shizuku" 的按钮，点了还会把 Dhizuku 断掉。
+                    if (state.shizukuActive) {
                         add({
                             SegmentedListItem(
                                 headlineContent = { Text(stringResource(R.string.activation_deactivate)) },
@@ -104,11 +107,11 @@ internal fun ActivationScreenMaterial(
 
             // ---- 方式零：用设备已有的 root，一键激活 ----
             /*
-             * 只有"设备已 root"且"还没激活"时才出现。
-             * 三条路里只有它是真正一步的（点一下 + 在 root 管理器里点允许），
-             * 所以放最前面；已激活后不再显示（再点没有意义）。
+             * 只有"设备已 root"且"Shizuku 层还没激活"时才出现。
+             * 用 shizukuActive 而不是 status.connected：只激活 Dhizuku 时
+             * connected 也为 true，但 Shizuku 层仍是空的，这条一键路径依然需要。
              */
-            if (state.rootAvailable && !state.status.connected) {
+            if (state.rootAvailable && !state.shizukuActive) {
                 SectionLabel(stringResource(R.string.activation_way_root))
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
@@ -147,8 +150,14 @@ internal fun ActivationScreenMaterial(
                 )
             }
 
-            // ---- 方式一：无线调试（两步）----
-            SectionLabel(stringResource(R.string.activation_way_wireless))
+            /*
+             * Shizuku 层已经生效时，把"怎么把它拉起来"的两条路收起来：
+             * 已经跑起来的东西再让用户看配对步骤/电脑命令，只会让页面又长又乱。
+             * 需要重来时先「取消激活」，这些步骤会重新出现。
+             */
+            if (!state.shizukuActive) {
+                // ---- 方式一：无线调试（两步）----
+                SectionLabel(stringResource(R.string.activation_way_wireless))
             SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
                 content = listOf(
@@ -212,31 +221,32 @@ internal fun ActivationScreenMaterial(
                 ),
             )
 
-            // ---- 方式二：电脑执行命令 ----
-            SectionLabel(stringResource(R.string.activation_way_adb))
-            SegmentedColumn(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-                content = listOf(
-                    {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.activation_adb_summary)) },
-                        )
-                    },
-                    {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.activation_copy_command)) },
-                            supportingContent = {
-                                Text(text = state.command, fontFamily = FontFamily.Monospace)
-                            },
-                            trailingContent = {
-                                TextButton(onClick = state.copyCommand) {
-                                    Text(stringResource(R.string.activation_copy_command))
-                                }
-                            },
-                        )
-                    },
-                ),
-            )
+                // ---- 方式二：电脑执行命令 ----
+                SectionLabel(stringResource(R.string.activation_way_adb))
+                SegmentedColumn(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    content = listOf(
+                        {
+                            SegmentedListItem(
+                                headlineContent = { Text(stringResource(R.string.activation_adb_summary)) },
+                            )
+                        },
+                        {
+                            SegmentedListItem(
+                                headlineContent = { Text(stringResource(R.string.activation_copy_command)) },
+                                supportingContent = {
+                                    Text(text = state.command, fontFamily = FontFamily.Monospace)
+                                },
+                                trailingContent = {
+                                    TextButton(onClick = state.copyCommand) {
+                                        Text(stringResource(R.string.activation_copy_command))
+                                    }
+                                },
+                            )
+                        },
+                    ),
+                )
+            } // if (!state.shizukuActive)
 
             // ---- Dhizuku 兼容层 ----
             SectionLabel(stringResource(R.string.activation_dhizuku))
@@ -312,7 +322,9 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun shizukuSummary(state: ActivationState): String = when {
-    state.status.connected -> stringResource(R.string.activation_state_shizuku_active, state.status.uid)
+    // ⚠️ 必须看"是不是 Shizuku 在生效"，不能只看 connected ——
+    // 只激活 Dhizuku 时 connected 也是 true，会误报 Shizuku 已激活。
+    state.shizukuActive -> stringResource(R.string.activation_state_shizuku_active, state.status.uid)
     state.status.shizukuGranted -> stringResource(R.string.activation_state_shizuku_ready)
     // 用「未激活 · 需要一次 ADB 启动」而不是笼统简介：此刻用户最需要知道"还差什么"
     else -> stringResource(R.string.activation_state_shizuku_idle)
@@ -320,7 +332,7 @@ private fun shizukuSummary(state: ActivationState): String = when {
 
 @Composable
 private fun dhizukuSummary(state: ActivationState): String = when {
-    state.isDeviceOwner -> stringResource(R.string.activation_state_owner_active)
+    state.dhizukuActive -> stringResource(R.string.activation_state_owner_active)
     state.ownerResult != null && !state.ownerResult.success -> stringResource(R.string.activation_dhizuku_summary)
     else -> stringResource(R.string.activation_state_owner_idle)
 }
