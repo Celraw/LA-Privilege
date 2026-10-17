@@ -572,17 +572,13 @@ object CommandGuard {
         /*
          * 危险命令：命中即拦，**不看目标**。
          *
-         * 范围限定在 **shell(uid 2000) 真能执行** 的动作（见 CommandPolicy 的说明）：
-         * 设备所有者变更、静默装包（含会话式）、装回系统应用、
-         * 关安装校验 / 关 ADB / 指定模拟定位 / 劫持 VPN。
-         *
          * 与下面的"篡改"规则分开是有意的：
-         *   · 篡改 = 有人在动**我们**（针对我们的包）；
-         *   · 危险 = 这条命令本身危害设备安全（与它针对谁无关）。
+         *   · 篡改 = 有人在动**我们**（针对我们）；
+         *   · 危险 = 这条命令本身就能把设备搞坏（写分区、格式化、关 SELinux）。
+         * 后者一次就够变砖，所以不做目标判断。
          */
         if (CommandPolicy.isDangerousCommand(full)) {
-            val reason = "命令被拦截：包含危险操作（改设备所有者 / 静默安装 / 装回系统应用 / " +
-                "关安装校验或 ADB / 改模拟定位或 VPN）" +
+            val reason = "命令被拦截：包含危险操作（写分区/格式化/改系统分区为可写/关 SELinux）" +
                 "（调用方 ${caller ?: "uid=$uid"}）"
             Log.w(TAG, DENY_PREFIX + reason + " cmd=" + full.take(300))
             CommandAudit.record("guard", uid, caller, full, "BLOCKED(dangerous)")
