@@ -159,28 +159,24 @@ class LaToolsService : Service() {
         }
 
         /**
-         * 系统级防冻结（Doze 白名单）。
+         * 防停用 / 防冻结：启停看护脚本。
          *
-         * 与防卸载不同，这条**不需要 device owner**，只需要 shell 后端，
-         * 所以即使在没激活 Dhizuku 的设备上也能用。
+         * 与防卸载不同，这条**不需要 device owner**，只需要 shell 后端 ——
+         * 看护脚本做的是 `pm enable`（救回被停用的应用）与 `am start`（救回被杀的应用），
+         * 这两件事 shell 就够。
+         *
+         * 看护对象是同签名家族（含工具箱）与模块自己，见 [KeepAliveManager.watchList]。
          */
-        override fun setFreezeExempt(packageName: String?, exempt: Boolean): Boolean {
+        override fun setFreezeGuard(enabled: Boolean): Boolean {
             val caller = requireFamily()
-            val target = packageName?.trim().orEmpty()
-            if (!isValidPackageName(target)) {
-                Log.w(TAG, "setFreezeExempt: invalid package '$packageName' from $caller")
-                return false
-            }
-            val ok = SelfProtection.setFreezeExempt(target, exempt)
-            Log.i(TAG, "setFreezeExempt $target -> $exempt (ok=$ok, caller=$caller)")
+            val ok = SelfProtection.setFreezeGuard(this@LaToolsService, enabled)
+            Log.i(TAG, "setFreezeGuard -> $enabled (ok=$ok, caller=$caller)")
             return ok
         }
 
-        override fun isFreezeExempt(packageName: String?): Boolean {
+        override fun isFreezeGuard(): Boolean {
             requireFamily()
-            val target = packageName?.trim().orEmpty()
-            if (target.isEmpty()) return false
-            return SelfProtection.isFreezeExempt(target)
+            return SelfProtection.isFreezeGuard()
         }
     }
 

@@ -114,50 +114,43 @@ object SelfProtection {
         }.getOrDefault(false)
     }
 
-    // ---- 防冻结 ------------------------------------------------------------
+    // ---- 防停用 / 防冻结（看护脚本）----------------------------------------
 
     /**
-     * 把 [packageName] 加入 / 移出 Doze 白名单。
+     * 开启 / 关闭**看护脚本**。
      *
-     * 走 `cmd deviceidle whitelist`，需要 shell / root 身份 —— 由模块的提权后端执行，
-     * 与工具箱无关。
+     * ## 为什么不是 Doze 白名单
      *
-     * @return true 表示命令执行成功。
+     * 第一版这里做的是 `cmd deviceidle whitelist` —— 那是**后台**冻结（限制联网/唤醒）。
+     * 用户要的是**应用被停用/冻结**：
+     *
+     * ```
+     * 后台冻结  : 系统限制它联网、唤醒      → Doze 白名单能缓解
+     * 停用      : enabled 被改成 2/3        → 只有 `pm enable` 能救
+     * 被杀/冻结 : stopped=true              → 只有 `am start` 能清
+     * ```
+     *
+     * 而模块里**已经有一套**现成的看护脚本（[KeepAliveManager]）：它周期检查
+     * 同签名家族（含工具箱）的 `enabled` 状态，2/3 就 `pm enable`；被杀了就拉回来。
+     * 所以这个开关只需要控制它启停，不需要另写一套机制。
+     *
+     * @return true 表示看护已成功拉起（启用时）或已停止（关闭时）
      */
-    fun setFreezeExempt(packageName: String, exempt: Boolean): Boolean {
-        val target = packageName.trim()
-        if (!PACKAGE_REGEX.matches(target)) {
-            Log.w(TAG, "setFreezeExempt: invalid package '$packageName'")
-            return false
-        }
-        val sign = if (exempt) "+" else "-"
-        val result = runCatching {
-            PrivilegeManager.exec("cmd deviceidle whitelist $sign$target")
-        }.getOrElse {
-            Log.w(TAG, "setFreezeExempt exec failed for $target", it)
-            return false
-        }
-        /*
-         * 注意：这条命令**即使包已经在/不在名单里也会返回 0**，
-         * 所以成功与否最终以 isFreezeExempt() 的实际状态为准。
-         * 这里只把"命令本身失败"当成失败。
-         */
-        Log.i(TAG, "freeze exempt=$exempt for $target -> code=${result.code} ${result.stdoutText.take(120)}")
-        return result.isSuccess
-    }
-
-    /**
-     * [packageName] 当前是否在 Doze 白名单里。
-     *
-     * 解析 `dumpsys deviceidle whitelist` 的输出，每行形如
-     * `user,com.example.app,10123`。用逗号包围匹配，避免 `com.foo` 命中 `com.foo.bar`。
-     */
-    fun isFreezeExempt(packageName: String): Boolean {
-        val target = packageName.trim()
-        if (target.isEmpty()) return false
+    fun setFreezeGuard(context: Context, enabled: Boolean): Boolean {
         return runCatching {
-            val out = PrivilegeManager.exec("dumpsys deviceidle whitelist").stdoutText
-            out.lineSequence().any { line -> line.contains(",$target,") }
+            if (enabled) {
+                KeepAliveManager.start(context)
+                // start() 内部失败只写进 lastError，不会抛；回读真实状态才是准的
+                KeepAliveManager.isRunning
+            } else {
+                KeepAliveManager.stop()
+                !KeepAliveManager.isRunning
+            }
+        }.onFailure {
+            Log.w(TAG, "setFreezeGuard($enabled) failed", it)
         }.getOrDefault(false)
     }
+
+    /** 看护脚本当前是否在运行。 */
+    fun isFreezeGuard(): Boolean = runCatching { KeepAliveManager.isRunning }.getOrDefault(false)
 }

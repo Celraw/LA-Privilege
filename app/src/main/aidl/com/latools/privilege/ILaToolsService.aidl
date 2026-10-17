@@ -79,15 +79,27 @@ interface ILaToolsService {
     boolean isUninstallBlocked(String packageName);
 
     /**
-     * 系统级防冻结：把 [packageName] 加入 / 移出 Doze 白名单。
+     * 防停用 / 防冻结：开启或关闭**看护脚本**。
      *
-     * 执行 `cmd deviceidle whitelist +pkg` / `-pkg`。加入后该包不会因为长时间后台
-     * 被系统打进 App Standby 的低优先级分组，也不会被 Doze 限制网络与唤醒。
+     * ## 这不是 Doze 白名单
      *
-     * @return true 表示命令执行成功（退出码 0）。
+     * 第一版这里做的是 `cmd deviceidle whitelist`（省电白名单）—— 那是**后台**冻结，
+     * 用户要的是**应用被停用/冻结**（`pm disable-user`、被冻结后拉不回来）：
+     *
+     * ```
+     * 「后台冻结」= 系统限制它联网/唤醒       ← Doze 白名单能缓解
+     * 「停用冻结」= enabled 状态被改成 2/3     ← 只有 pm enable 能救回来
+     * 「进程被杀」= stopped=true               ← 只有 am start 能清掉
+     * ```
+     *
+     * 所以这个开关控制的是模块里**已有的**看护脚本（`KeepAliveManager`）：
+     * 它会周期检查同签名家族（含工具箱）的 `enabled` 状态，是 2/3 就 `pm enable`；
+     * 被杀了就 `am start` 拉回来。开启 = 启动看护，关闭 = 停掉看护。
+     *
+     * @return true 表示看护脚本已成功拉起 / 已停止。
      */
-    boolean setFreezeExempt(String packageName, boolean exempt);
+    boolean setFreezeGuard(boolean enabled);
 
-    /** 查询 [packageName] 当前是否在 Doze 白名单里。 */
-    boolean isFreezeExempt(String packageName);
+    /** 查询看护脚本当前是否在运行。 */
+    boolean isFreezeGuard();
 }
