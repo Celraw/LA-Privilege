@@ -14,6 +14,7 @@ import com.latools.privilege.grant.GrantStore
 import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.privilege.PrivilegeManager
 import com.latools.privilege.privilege.ShellResult
+import com.latools.privilege.privilege.SelfProtection
 import org.json.JSONArray
 import org.json.JSONObject
 import rikka.shizuku.server.ServerConstants
@@ -126,6 +127,61 @@ class LaToolsService : Service() {
                 Log.i(TAG, "setWakeToken from $caller -> saved=$ok")
             }
         }
+
+        // ---- 自我保护（系统级防卸载 / 防冻结）------------------------------
+        //
+        // 这两组操作真正实现放在 SelfProtection 里，这里只做三件事：
+        //   1. 过家族闸门（requireFamily）—— 不能让任意应用开关我们的保护；
+        //   2. 校验包名；
+        //   3. 把结果如实回报给工具箱。
+
+        /**
+         * 系统级防卸载。需要本模块是 device owner，否则返回 false
+         * （工具箱据此提示"请先激活设备所有者"）。
+         */
+        override fun setUninstallBlocked(packageName: String?, blocked: Boolean): Boolean {
+            val caller = requireFamily()
+            val target = packageName?.trim().orEmpty()
+            if (!isValidPackageName(target)) {
+                Log.w(TAG, "setUninstallBlocked: invalid package '$packageName' from $caller")
+                return false
+            }
+            val ok = SelfProtection.setUninstallBlocked(this@LaToolsService, target, blocked)
+            Log.i(TAG, "setUninstallBlocked $target -> $blocked (ok=$ok, caller=$caller)")
+            return ok
+        }
+
+        override fun isUninstallBlocked(packageName: String?): Boolean {
+            requireFamily()
+            val target = packageName?.trim().orEmpty()
+            if (target.isEmpty()) return false
+            return SelfProtection.isUninstallBlocked(this@LaToolsService, target)
+        }
+
+        /**
+         * 系统级防冻结（Doze 白名单）。
+         *
+         * 与防卸载不同，这条**不需要 device owner**，只需要 shell 后端，
+         * 所以即使在没激活 Dhizuku 的设备上也能用。
+         */
+        override fun setFreezeExempt(packageName: String?, exempt: Boolean): Boolean {
+            val caller = requireFamily()
+            val target = packageName?.trim().orEmpty()
+            if (!isValidPackageName(target)) {
+                Log.w(TAG, "setFreezeExempt: invalid package '$packageName' from $caller")
+                return false
+            }
+            val ok = SelfProtection.setFreezeExempt(target, exempt)
+            Log.i(TAG, "setFreezeExempt $target -> $exempt (ok=$ok, caller=$caller)")
+            return ok
+        }
+
+        override fun isFreezeExempt(packageName: String?): Boolean {
+            requireFamily()
+            val target = packageName?.trim().orEmpty()
+            if (target.isEmpty()) return false
+            return SelfProtection.isFreezeExempt(target)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder {
@@ -221,7 +277,7 @@ class LaToolsService : Service() {
         private const val TAG = "LaToolsService"
 
         /** 契约版本。 */
-        const val API_VERSION = 1
+        const val API_VERSION = 2
 
         /** 绑定用的 action（LA 工具箱按这个 action + 显式包名来 bind）。 */
         const val ACTION_BIND = "com.latools.privilege.action.LA_TOOLS_SERVICE"

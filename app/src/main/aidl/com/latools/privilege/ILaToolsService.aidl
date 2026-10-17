@@ -3,16 +3,22 @@
 // 与对外公开的 IPrivilegeService 的区别：
 //   · IPrivilegeService —— **权限中枢**，任何应用都能申请，按 uid + 用户批准授权；
 //   · ILaToolsService   —— **专属通道**，只服务于与本模块同签名的应用（LA 工具箱），
-//                          不需要逐个批准，并且能操作"保护名单""保活"这类
-//                          只应该由我们自己人碰的管理动作。
+//                          不需要逐个批准，并且能操作"保护名单""保活""自我保护"
+//                          这类只应该由我们自己人碰的管理动作。
 //
 // 签名校验在服务实现里**逐调用**做（见 LaToolsService.requireFamily）；
 // 不依赖清单上的 android:permission，是因为那样要求 LA 工具箱也改清单，
 // 而这条通道的定位就是"自家应用开箱即用"。
+//
+// ⚠️ 本文件在提权模块与 LA 工具箱两侧各有一份，必须**逐字一致** ——
+//    AIDL 的事务号按方法声明顺序分配，任何顺序/签名差异都会导致跨进程调用错位
+//    （表现为"调 A 执行了 B"，极难排查）。
+//    改动流程：先改模块侧，再把同一份内容复制到工具箱侧；两边的 getApiVersion 同步递增。
+//    新增方法**只能追加到末尾**，绝不能插在中间。
 package com.latools.privilege;
 
 interface ILaToolsService {
-    /** 契约版本，新增方法时递增（客户端据此做能力探测）。 */
+    /** 契约版本，新增方法时递增（客户端据此做能力探测）。当前 2。 */
     int getApiVersion();
 
     /** 后端、家族策略、保护名单的当前状态（JSON，字段稳定）。 */
@@ -43,10 +49,45 @@ interface ILaToolsService {
      * 而**签名级权限对借来的身份无效** —— shell 是 AOSP 用系统密钥签的，不是我们的签名
      * （实测被系统拒绝）。所以鉴权退到「uid=2000 + 令牌」双因子。
      *
-     * 令牌由工具箱**每次安装随机生成**（不硬编码在 APK 里，避免反编译可得），
-     * 通过**这条已按签名逐调用校验的通道**交给模块。模块存起来，唤醒时出示。
-     *
-     * 这样两个 APK 里都没有硬编码密钥，且每次安装的令牌都不同。
+     * 令牌由工具箱每次安装随机生成，经这条**已按签名逐调用校验**的通道交给模块，
+     * 避免在两个 APK 里硬编码密钥（反编译可得）。每次安装的令牌都不同。
      */
     boolean setWakeToken(String token);
+
+    // ---- 自我保护（系统级防卸载 / 防冻结）----------------------------------
+    //
+    // 为什么放在模块侧而不是工具箱自己调：
+    //   1. 防卸载要 DevicePolicyManager.setUninstallBlocked，只有 **device owner** 能对
+    //      其它包调用。本模块自己就是 device owner（`dpm list-owners` 可查），工具箱不是。
+    //   2. 防冻结要把包加进 Doze 白名单（`cmd deviceidle whitelist`），需要 shell/root 身份，
+    //      也只有本模块手里有。
+    //
+    // 所以工具箱只负责「开关」，真正的系统操作由模块执行。两边通过下面 4 个方法对接。
+
+    /**
+     * 系统级防卸载：把 [packageName] 标记为不可卸载 / 不可停用。
+     *
+     * 调的是 `DevicePolicyManager.setUninstallBlocked(admin, pkg, blocked)`。
+     * 生效后系统会拒绝该包的 `pm uninstall` 与 `pm disable-user`，
+     * 从设置里点「卸载」也会被拦下。
+     *
+     * @return true 表示操作已被系统接受。模块不是 device owner 时返回 false。
+     */
+    boolean setUninstallBlocked(String packageName, boolean blocked);
+
+    /** 查询 [packageName] 当前是否被标记为不可卸载。 */
+    boolean isUninstallBlocked(String packageName);
+
+    /**
+     * 系统级防冻结：把 [packageName] 加入 / 移出 Doze 白名单。
+     *
+     * 执行 `cmd deviceidle whitelist +pkg` / `-pkg`。加入后该包不会因为长时间后台
+     * 被系统打进 App Standby 的低优先级分组，也不会被 Doze 限制网络与唤醒。
+     *
+     * @return true 表示命令执行成功（退出码 0）。
+     */
+    boolean setFreezeExempt(String packageName, boolean exempt);
+
+    /** 查询 [packageName] 当前是否在 Doze 白名单里。 */
+    boolean isFreezeExempt(String packageName);
 }
