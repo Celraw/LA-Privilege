@@ -200,6 +200,15 @@ internal object CommandPolicy {
         if (isSettingsWrite && SENSITIVE_SETTINGS_KEYS.any { lowered.contains(it) }) return true
 
         /*
+         * 「无差别影响所有应用」的命令：不点名也会波及我们，所以不要求点名。
+         *
+         * 目前只有 `pm reset-permissions`：它把**所有应用**的运行时权限重置掉，
+         * 工具箱的通知/悬浮窗等权限会一起没了。用户的要求是"改工具箱任何权限都拦"，
+         * 这条正属于其中 —— 测试里抓到过一次遗漏（当时按"必须点名"放过了它）。
+         */
+        if (GLOBAL_TAMPER_MARKERS.any { lowered.contains(it) }) return true
+
+        /*
          * 动词类：必须点名受保护包才算篡改。
          *
          * 这里用 [containsPackage]（带包名边界）而不是裸 `contains`，
@@ -209,7 +218,7 @@ internal object CommandPolicy {
         return TAMPER_VERBS.any { lowered.contains(it) }
     }
 
-    /** 改安全状态的动作。只要出现就拦（对非自己人而言，这些都只有恶意用途）。 */
+    /** 改安全状态的动作。只有**点名受保护包**时才算篡改（见 [isSecurityTamper] 说明）。 */
     private val TAMPER_VERBS = listOf(
         // 权限
         "pm revoke", "pm grant", "pm clear", "pm set-permission-flags", "pm reset-permissions",
@@ -221,6 +230,16 @@ internal object CommandPolicy {
         "deviceidle whitelist -", "deviceidle whitelist-",
         // 设备管理员 / 设备所有者
         "dpm set-device-owner", "dpm remove-active-admin", "set-active-admin",
+    )
+
+    /**
+     * 会**无差别影响所有应用**（含我们）的动作 —— 不要求点名受保护包。
+     *
+     * `pm reset-permissions` 把全体应用的运行时权限重置：命令里不会出现我们的包名，
+     * 但工具箱的通知/悬浮窗权限会一起被清掉。所以这条必须无条件拦。
+     */
+    private val GLOBAL_TAMPER_MARKERS = listOf(
+        "reset-permissions",
     )
 
     /** 被篡改后影响最大的几个安全设置键（无障碍、通知读取、输入法、VPN 等）。 */
