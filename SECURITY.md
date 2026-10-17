@@ -1,7 +1,36 @@
-# Reporting Security Issues
+# 安全策略
 
-The KernelSU team and community take security bugs in KernelSU seriously. We appreciate your efforts to responsibly disclose your findings, and will make every effort to acknowledge your contributions.
+LA 特权模块在设备上持有 **Shizuku（shell 身份）** 或 **Dhizuku（Device Owner）**
+授予的权限，并把这些权限转授给经用户确认的应用。因此安全问题在这里的后果
+比普通应用更重 —— 一个授权绕过就意味着某个应用拿到了本不该有的系统能力。
 
-To report a security issue, please use the GitHub Security Advisory ["Report a Vulnerability"](https://github.com/tiann/KernelSU/security/advisories/new) tab, or you can mailto [weishu](mailto:twsxtd@gmail.com) directly.
+## 报告安全问题
 
-The KernelSU team will send a response indicating the next steps in handling your report. After the initial reply to your report, the security team will keep you informed of the progress towards a fix and full announcement, and may ask for additional information or guidance.
+请**不要**在公开 issue 里披露漏洞细节。使用 GitHub 的私密报告入口：
+
+- <https://github.com/Celraw/LA-Privilege/security/advisories/new>
+
+报告里请尽量包含：复现步骤、影响范围（能拿到什么权限）、以及你观察到的版本号
+（应用内「设置 → 关于」可以看到，形如 `1.0.0-<提交号>`）。
+
+## 我们特别关注的问题类型
+
+| 类型 | 说明 |
+| --- | --- |
+| 授权绕过 | 未获用户授权的应用成功调用了特权接口 |
+| 提权逃逸 | 拿到权限的应用能执行超出其授权范围的操作，或绕过命令拦截 |
+| 签名校验失效 | 与本应用签名不一致的调用方被当作可信 |
+| 静默授权 | 授权确认界面被绕过，或在用户不知情的情况下完成授权 |
+| 敏感数据泄露 | 授权记录、命令审计日志、唤醒令牌等被其他应用读到 |
+
+## 处理方式
+
+收到报告后会先确认问题、评估影响，再决定修复与披露节奏。
+修复发布后会在对应的 Release 说明里提及（不公开利用细节）。
+
+## 不在范围内的
+
+- 需要先获得 root / Device Owner 才能实施、且不能跨应用扩大权限的问题
+- 设备已 root 时其他 root 应用的行为
+- 上游依赖（Shizuku API、Dhizuku API、AndroidX 等）自身的问题 ——
+  请报告给对应项目；如果它影响到本应用的使用方式，我们也希望知道

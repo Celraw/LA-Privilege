@@ -48,10 +48,6 @@ import com.latools.privilege.ui.component.material.SendLogBottomSheet
 import com.latools.privilege.ui.component.material.SnackBarHost
 import com.latools.privilege.ui.component.material.expressiveTopAppBarColors
 
-/**
- * @author weishu
- * @date 2023/1/1.
- */
 @Composable
 fun SettingPagerMaterial(
     uiState: SettingsUiState,

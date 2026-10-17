@@ -12,10 +12,6 @@ import com.latools.privilege.ui.UiMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * @author rifsxd
- * @date 2025/6/2.
- */
 object MonetColorsProvider {
 
     private val colorsCss: AtomicReference<String?> = AtomicReference(null)

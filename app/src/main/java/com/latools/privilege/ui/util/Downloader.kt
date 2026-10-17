@@ -7,10 +7,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import com.latools.privilege.privilegeApp
 
-/**
- * @author weishu
- * @date 2023/6/22.
- */
 suspend fun download(
     url: String,
     fileName: String,

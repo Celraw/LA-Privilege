@@ -73,10 +73,6 @@ import com.latools.privilege.ui.component.statustag.StatusTag
 import com.latools.privilege.ui.util.ownerNameForUid
 import com.latools.privilege.ui.viewmodel.SuperUserViewModel
 
-/**
- * @author weishu
- * @date 2023/5/16.
- */
 @Composable
 fun AppProfileScreenMaterial(
     state: AppProfileUiState,

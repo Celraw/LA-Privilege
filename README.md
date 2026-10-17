@@ -11,26 +11,6 @@
 
 ---
 
-## 与 KernelSU Manager 的关系
-
-本工程由 KernelSU 的 Manager 应用改造而来，但**内核态与 Root 用户态代码已全部移除**：
-
-| 已删除 | 说明 |
-| --- | --- |
-| `kernel/` | 内核模块（supercall、allowlist、sucompat、app_profile……） |
-| `userspace/ksud` | Rust 用户态守护进程 |
-| `userspace/meta-overlayfs` | 模块挂载实现 |
-| `uapi/` `js/` `website/` `scripts/` | 内核接口、WebUI JS 库、文档站、构建脚本 |
-| `manager/app/src/main/cpp/` | JNI supercall 桥（`ksu.cc` / `jni.cc` / `adbroot.cc`） |
-| `manager/.../magica/` | 基于 zygote preload 的 Root 服务 |
-| `Natives.kt` | 直连内核的 supercall 封装 |
-| `libsu` 依赖 | root shell（`su`）执行层 |
-
-保留并改造的部分：Compose UI 骨架（Material 3 + Miuix 双主题）、模块管理界面、
-下载器、Markdown 渲染、设置存储。
-
----
-
 ## 架构
 
 ```

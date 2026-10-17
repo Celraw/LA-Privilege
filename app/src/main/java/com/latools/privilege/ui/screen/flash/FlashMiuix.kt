@@ -50,11 +50,6 @@ import top.yukonga.miuix.kmp.icon.extended.Share
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/**
- * @author weishu
- * @date 2023/1/1.
- */
-
 
 // Lets you flash modules sequentially when mutiple zipUris are selected
 @Composable

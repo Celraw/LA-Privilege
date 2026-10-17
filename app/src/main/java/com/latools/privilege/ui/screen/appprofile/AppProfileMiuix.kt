@@ -83,10 +83,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/**
- * @author weishu
- * @date 2023/5/16.
- */
 @Composable
 fun AppProfileScreenMiuix(
     state: AppProfileUiState,
