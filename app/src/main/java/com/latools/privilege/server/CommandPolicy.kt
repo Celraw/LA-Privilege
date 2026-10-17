@@ -243,73 +243,112 @@ internal object CommandPolicy {
     //
     // 「危险命令」与上面的「篡改」是两回事：
     //   · 篡改 = 有人在动**我们**的安全状态（针对我们）；
-    //   · 危险 = 这条命令**本身**就能把设备搞坏，与它针对谁无关。
+    //   · 危险 = 这条命令**本身**就能危害设备安全，与它针对谁无关。
     //
-    // 目标场景：某个应用借我们的特权通道去写分区、改系统目录、关 SELinux。
-    // 这类操作一次就够把手机变砖，所以**不做目标判断，命中即拦**。
+    // ⚠️ 判定范围必须限定在 **shell(uid 2000) 真能执行** 的动作上。
+    //    本模块的常规后端就是 ADB shell —— "shell 能做"等价于"ADB 能做"。
+    //    root 专属的东西（写分区、mkfs、remount rw、setenforce）在这里拦了也没用：
+    //    系统本来就会拒绝，只会给合法的能力探测塞一个看不懂的异常。
 
     /**
-     * 是否是"能搞坏设备"的命令。
+     * 是否是 shell 能执行、且危害设备安全的命令。
      *
-     * 判定刻意保守（宁可少拦一类，也不要误伤常用命令）：
-     * 只收**明确指向分区/系统目录/内核安全开关**的写法，
-     * 不做"包含 rm 就危险"这种宽泛匹配 —— 那样连 `rm -f /data/local/tmp/x` 都会中招。
+     * 只收四类，每类都对应一个**真实可执行的攻击面**：
+     *   1. 设备所有者/管理员变更（正常应用绝无此需求）；
+     *   2. 装包，含会话式安装（可绕过只看 `pm install` 的检测）；
+     *   3. 把系统应用装回来 / 回退出厂版本；
+     *   4. 关安装校验、关 ADB、指定模拟定位、劫持 VPN 等设置写入。
+     *
+     * 刻意**不**收：卸载/停用普通应用、`pm grant` 等 —— 那是应用管理器的正常工作，
+     * 拦了就是上一轮那个"误拦第三方 Shizuku 应用"的故障。
      */
     fun isDangerousCommand(command: String): Boolean {
         val lowered = command.lowercase().replace(WHITESPACE, " ")
 
         /*
-         * 1) 写块设备。
+         * ───────────────────────────────────────────────────────────────────
+         *  只收 **shell(uid 2000) 真能执行** 的危险动作。
          *
-         * 关键区分：**写**才危险，**读**是大量正常命令的日常（`ls /dev/block/by-name`、
-         * `cat /proc/partitions`）。所以要求出现明确的写形态：
-         * `of=/dev/block/…`、`> /dev/block/…`、`>> /dev/block/…`。
+         *  踩过的坑：第一版收的是「写块设备 / mkfs / remount rw / rm /system /
+         *  setenforce 0」—— 那些**全是 root 专属**，Shizuku 下必然 permission denied。
+         *  拦它们没有收益，只会给合法的能力探测塞一个看不懂的 SecurityException。
+         *
+         *  下面这些才是 shell 真做得到的（ADB 都能做，shell 就能做）。
+         * ───────────────────────────────────────────────────────────────────
          */
-        if (WRITE_BLOCK_DEVICE_MARKERS.any { lowered.contains(it) }) return true
 
-        // 2) 格式化 / 建文件系统：只有作用在块设备上才算（对镜像文件 mkfs 是常见操作）
-        if (lowered.contains(MENTIONS_BLOCK_DEVICE) && FORMAT_VERBS.any { lowered.contains(it) }) return true
+        // 1) 设备所有者 / 设备管理员变更 —— 正常应用绝不需要，无条件拦
+        if (DEVICE_ADMIN_MARKERS.any { lowered.contains(it) }) return true
 
-        // 3) 把系统分区重新挂成可写（之后就可能被任意改写）
-        if (lowered.contains("mount ") && lowered.contains("remount") &&
-            (lowered.contains(" rw") || lowered.contains(",rw")) &&
-            SYSTEM_PARTITIONS.any { it in lowered }
-        ) return true
+        // 2) 装包（含会话式安装：install-create/-write/-commit 能绕过简单检测）
+        if (INSTALL_MARKERS.any { lowered.contains(it) }) return true
 
-        // 4) 删系统目录
-        if (lowered.contains("rm ") && SYSTEM_PARTITIONS.any { it in lowered }) return true
+        // 3) 把已卸载的系统应用装回来 / 系统应用回退出厂版本
+        if (lowered.contains("install-existing") || lowered.contains("uninstall-system-updates")) {
+            return true
+        }
 
-        // 5) 关掉 SELinux（一关整个设备的强制访问控制就失效）
-        if (lowered.contains("setenforce 0") || lowered.contains("setenforce permissive")) {
+        /*
+         * 4) 改安全设置。
+         *
+         * 只在**写入**时判（`settings put/delete/reset`）—— 读取（`settings get`）
+         * 是无害的，且排查工具经常读这些键。
+         */
+        if (isSettingsWrite(lowered) && DANGEROUS_SETTINGS_MARKERS.any { lowered.contains(it) }) {
             return true
         }
 
         return false
     }
 
-    private const val MENTIONS_BLOCK_DEVICE = "/dev/block/"
+    /** 写设置的动作（读不算）。 */
+    private fun isSettingsWrite(lowered: String): Boolean =
+        lowered.contains("settings put ") ||
+            lowered.contains("settings delete ") ||
+            lowered.contains("settings reset ")
 
     /**
-     * 写块设备的写法。
+     * 设备所有者 / 设备管理员变更。
      *
-     * 只认"目标"位置（`of=` / 重定向），不认裸的 `/dev/block/` ——
-     * 否则 `ls /dev/block/by-name` 这种只读命令会被误拦。
+     * shell 真的可以做这些（`adb shell dpm set-device-owner` 就是标准激活方式），
+     * 而正常应用没有任何理由替用户改设备管理者 —— 拦掉没有误伤面。
      */
-    private val WRITE_BLOCK_DEVICE_MARKERS = listOf(
-        "of=/dev/block/",
-        "of= /dev/block/",
-        ">/dev/block/",
-        "> /dev/block/",
+    private val DEVICE_ADMIN_MARKERS = listOf(
+        "dpm set-device-owner",
+        "dpm remove-active-admin",
+        "dpm force-remove-active-admin",
+        "dpm set-active-admin",
+        "dpm set-profile-owner",
     )
 
-    /** 系统分区 / 刷机相关目录。注意都带前导 `/`，匹配时直接用。 */
-    private val SYSTEM_PARTITIONS = listOf(
-        "/system", "/system_root", "/vendor", "/product", "/system_ext",
-        "/boot", "/init_boot", "/dtbo", "/vbmeta", "/persist", "/efs",
-        "/modem", "/metadata", "/data/adb",
+    /** 装包相关。会话式三件套单独列出，因为最简单的检测只看 `pm install`。 */
+    private val INSTALL_MARKERS = listOf(
+        "pm install",
+        "cmd package install",
+        "install-create",
+        "install-write",
+        "install-commit",
+        "pm install-abandon",
     )
 
-    private val FORMAT_VERBS = listOf("mkfs", "mke2fs", "e2fsck -y")
+    /**
+     * 写入即危险的安全设置项。
+     *
+     * 判据是「键名 + 关闭值」成对出现：把校验**打开**（=1）不是攻击，
+     * 只有关掉它才是。这样连"把安全项改回正确值"的修复命令也能放行。
+     */
+    private val DANGEROUS_SETTINGS_MARKERS = listOf(
+        // 关安装校验（装恶意包的前置步骤）
+        "package_verifier_enable 0",
+        "verifier_verify_adb_installs 0",
+        // 关开发者选项 / ADB（让用户没法排查）
+        "adb_enabled 0",
+        "development_settings_enabled 0",
+        // 指定模拟定位应用（伪造位置）
+        "mock_location",
+        // 劫持全部流量
+        "always_on_vpn_app",
+    )
 
     // ------------------------------------------------- 冻结系统应用（按设备名单）
     //

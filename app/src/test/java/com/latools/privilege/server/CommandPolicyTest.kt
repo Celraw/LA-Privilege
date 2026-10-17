@@ -305,29 +305,68 @@ class CommandPolicyTest {
     // ------------------------------------------------------------ 危险命令
 
     @Test
-    fun `writing block devices, formatting and disabling selinux are dangerous`() {
-        // 写块设备
-        assertTrue(CommandPolicy.isDangerousCommand("dd if=/sdcard/x.img of=/dev/block/by-name/boot"))
-        assertTrue(CommandPolicy.isDangerousCommand("cat /sdcard/x.img > /dev/block/by-name/recovery"))
-        // 格式化
-        assertTrue(CommandPolicy.isDangerousCommand("mkfs.ext4 /dev/block/by-name/userdata"))
-        // 系统分区改可写
-        assertTrue(CommandPolicy.isDangerousCommand("mount -o remount,rw /system"))
-        // 删系统目录
-        assertTrue(CommandPolicy.isDangerousCommand("rm -rf /system/app"))
-        // 关 SELinux
-        assertTrue(CommandPolicy.isDangerousCommand("setenforce 0"))
+    fun `device owner changes are blocked`() {
+        // shell（= ADB）真的能设置设备所有者 —— 这正是模块自己的激活方式。
+        // 正常应用没有任何理由替用户改设备管理者，所以无条件拦。
+        assertTrue(CommandPolicy.isDangerousCommand("dpm set-device-owner com.evil/.Admin"))
+        assertTrue(CommandPolicy.isDangerousCommand("dpm remove-active-admin com.evil/.Admin"))
+        assertTrue(CommandPolicy.isDangerousCommand("dpm set-active-admin com.evil/.Admin"))
+        assertTrue(CommandPolicy.isDangerousCommand("dpm set-profile-owner com.evil/.Admin"))
     }
 
     @Test
-    fun `reading block devices and normal file ops are not dangerous`() {
-        // 只读不危险 —— 大量正常命令会 ls/cat 这些路径
-        assertFalse(CommandPolicy.isDangerousCommand("ls -l /dev/block/by-name"))
-        assertFalse(CommandPolicy.isDangerousCommand("cat /proc/partitions"))
-        assertFalse(CommandPolicy.isDangerousCommand("dd if=/sdcard/a.img of=/sdcard/b.img"))
-        // 正常临时文件操作不该被当成"删系统目录"
-        assertFalse(CommandPolicy.isDangerousCommand("rm -f /data/local/tmp/latools-privilege/x"))
+    fun `installing packages silently is blocked including session install`() {
+        assertTrue(CommandPolicy.isDangerousCommand("pm install /sdcard/evil.apk"))
+        assertTrue(CommandPolicy.isDangerousCommand("cmd package install /sdcard/evil.apk"))
+        // 会话式三件套：只检测 `pm install` 的实现会被它绕过
+        assertTrue(CommandPolicy.isDangerousCommand("pm install-create -S 1024"))
+        assertTrue(CommandPolicy.isDangerousCommand("pm install-write -S 1024 0 /sdcard/part"))
+        assertTrue(CommandPolicy.isDangerousCommand("pm install-commit 0"))
+        // 把已卸载的系统应用装回来 / 系统应用回退出厂版本
+        assertTrue(CommandPolicy.isDangerousCommand("cmd package install-existing com.android.chrome"))
+        assertTrue(CommandPolicy.isDangerousCommand("pm uninstall-system-updates com.android.chrome"))
+    }
+
+    @Test
+    fun `disabling install verification, adb, mock location and vpn hijack are blocked`() {
+        assertTrue(CommandPolicy.isDangerousCommand("settings put global package_verifier_enable 0"))
+        assertTrue(CommandPolicy.isDangerousCommand("settings put global verifier_verify_adb_installs 0"))
+        assertTrue(CommandPolicy.isDangerousCommand("settings put global adb_enabled 0"))
+        assertTrue(CommandPolicy.isDangerousCommand("settings put global development_settings_enabled 0"))
+        assertTrue(CommandPolicy.isDangerousCommand("settings put secure mock_location com.evil"))
+        assertTrue(CommandPolicy.isDangerousCommand("settings put secure always_on_vpn_app com.evil"))
+    }
+
+    @Test
+    fun `normal shell commands are not dangerous`() {
+        // 读设置无害，排查工具经常这么做
+        assertFalse(CommandPolicy.isDangerousCommand("settings get secure mock_location"))
+        assertFalse(CommandPolicy.isDangerousCommand("settings get global adb_enabled"))
+        // 把安全项**改回**正确值不算攻击
+        assertFalse(CommandPolicy.isDangerousCommand("settings put global package_verifier_enable 1"))
+        // 普通应用管理动作 —— 应用管理器要用，不能拦
+        assertFalse(CommandPolicy.isDangerousCommand("pm uninstall com.other.tool"))
+        assertFalse(CommandPolicy.isDangerousCommand("pm grant com.other.ime android.permission.CAMERA"))
+        assertFalse(CommandPolicy.isDangerousCommand("am force-stop com.other.tool"))
+        // 只读
+        assertFalse(CommandPolicy.isDangerousCommand("pm list packages"))
+        assertFalse(CommandPolicy.isDangerousCommand("dumpsys package com.android.systemui"))
         assertFalse(CommandPolicy.isDangerousCommand("getenforce"))
+    }
+
+    /**
+     * 回归：root 专属的命令**不该**出现在危险名单里。
+     *
+     * 本模块的常规后端是 ADB shell(uid 2000)，这些命令它必然 permission denied。
+     * 第一版把它们收进去了，属于"拦了也白拦，只会给合法探测塞看不懂的异常"。
+     */
+    @Test
+    fun `root only commands are not treated as dangerous`() {
+        assertFalse(CommandPolicy.isDangerousCommand("dd if=/sdcard/x.img of=/dev/block/by-name/boot"))
+        assertFalse(CommandPolicy.isDangerousCommand("mkfs.ext4 /dev/block/by-name/userdata"))
+        assertFalse(CommandPolicy.isDangerousCommand("mount -o remount,rw /system"))
+        assertFalse(CommandPolicy.isDangerousCommand("rm -rf /system/app"))
+        assertFalse(CommandPolicy.isDangerousCommand("setenforce 0"))
     }
 
     // ------------------------------------------------ 冻结系统应用（按设备名单）
