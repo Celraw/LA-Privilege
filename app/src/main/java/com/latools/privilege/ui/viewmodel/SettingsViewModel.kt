@@ -167,6 +167,8 @@ class SettingsViewModel(
     }
 
     fun setEnableFloatingBottomBar(enabled: Boolean) {
+        // 低版本直接忽略：避免状态里残留 true 导致下次组合崩溃
+        if (!com.latools.privilege.ui.util.FloatingBarSupport.isSupported()) return
         repo.enableFloatingBottomBar = enabled
         _uiState.update { it.copy(enableFloatingBottomBar = enabled) }
     }

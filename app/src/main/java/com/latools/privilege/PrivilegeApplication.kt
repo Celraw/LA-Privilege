@@ -79,6 +79,17 @@ class PrivilegeApplication : Application(), ViewModelStoreOwner {
         getSystemService(UserManager::class.java)?.isUserUnlocked == true
 
     override fun onCreate() {
+        /*
+         * 低版本崩溃自愈：悬浮底栏需要 Android 13+，旧设备上曾打开过这个开关的
+         * 用户会一启动就崩（值已落盘，进不去设置页）。这里在组合之前先把值清掉。
+         */
+        runCatching {
+            if (com.latools.privilege.data.repository.SettingsRepositoryImpl()
+                    .sanitizeUnsupportedFloatingBar()
+            ) {
+                Log.w(TAG, "floating bottom bar disabled: unsupported on API " + Build.VERSION.SDK_INT)
+            }
+        }
         super.onCreate()
         privilegeApp = this
 

@@ -81,12 +81,25 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) = prefs.edit { putBoolean("enable_blur", value) }
 
     override var enableFloatingBottomBar: Boolean
-        get() = prefs.getBoolean("enable_floating_bottom_bar", false)
-        set(value) = prefs.edit { putBoolean("enable_floating_bottom_bar", value) }
+        // 低版本读成关：否则已落盘的 true 会让 App 每次启动都崩在组合阶段
+        get() = com.latools.privilege.ui.util.FloatingBarSupport.isSupported() &&
+            prefs.getBoolean("enable_floating_bottom_bar", false)
+        set(value) = prefs.edit {
+            putBoolean(
+                "enable_floating_bottom_bar",
+                value && com.latools.privilege.ui.util.FloatingBarSupport.isSupported(),
+            )
+        }
 
     override var enableFloatingBottomBarBlur: Boolean
-        get() = prefs.getBoolean("enable_floating_bottom_bar_blur", false)
-        set(value) = prefs.edit { putBoolean("enable_floating_bottom_bar_blur", value) }
+        get() = com.latools.privilege.ui.util.FloatingBarSupport.isSupported() &&
+            prefs.getBoolean("enable_floating_bottom_bar_blur", false)
+        set(value) = prefs.edit {
+            putBoolean(
+                "enable_floating_bottom_bar_blur",
+                value && com.latools.privilege.ui.util.FloatingBarSupport.isSupported(),
+            )
+        }
 
     override var enableNavigationBadge: Boolean
         get() = prefs.getBoolean("enable_navigation_badge", true)
@@ -166,4 +179,26 @@ class SettingsRepositoryImpl : SettingsRepository {
      * 与内核无关，只是恰好住在这个文件里。
      * ─────────────────────────────────────────────────────────────────────
      */
+
+    /**
+     * 启动时调用：把低版本上历史遗留的悬浮底栏开关强制关掉。
+     *
+     * 这是"崩溃自愈"：用户之前打开过悬浮底栏、升级后发现 App 一启动就闪退，
+     * 这段代码在下一次进程启动时（组合之前）就把值改回 false，让他能重新打开。
+     *
+     * @return 是否真的改了值（用来记日志）
+     */
+    fun sanitizeUnsupportedFloatingBar(): Boolean {
+        if (com.latools.privilege.ui.util.FloatingBarSupport.isSupported()) return false
+        var changed = false
+        if (prefs.getBoolean("enable_floating_bottom_bar", false)) {
+            prefs.edit { putBoolean("enable_floating_bottom_bar", false) }
+            changed = true
+        }
+        if (prefs.getBoolean("enable_floating_bottom_bar_blur", false)) {
+            prefs.edit { putBoolean("enable_floating_bottom_bar_blur", false) }
+            changed = true
+        }
+        return changed
+    }
 }

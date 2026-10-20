@@ -166,8 +166,9 @@ class MainActivity : ComponentActivity() {
                 LocalDensity provides density,
                 LocalColorMode provides appSettings.colorMode.value,
                 LocalEnableBlur provides uiState.enableBlur,
-                LocalEnableFloatingBottomBar provides uiState.enableFloatingBottomBar,
-                LocalEnableFloatingBottomBarBlur provides uiState.enableFloatingBottomBarBlur,
+                // 低版本强制降级：设置里读出来就是关的，这里再兜一层，防 ViewModel 状态残留
+                LocalEnableFloatingBottomBar provides (uiState.enableFloatingBottomBar && com.latools.privilege.ui.util.FloatingBarSupport.isSupported()),
+                LocalEnableFloatingBottomBarBlur provides (uiState.enableFloatingBottomBarBlur && com.latools.privilege.ui.util.FloatingBarSupport.isSupported()),
                 LocalEnableNavigationBadge provides uiState.enableNavigationBadge,
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides uiMode,

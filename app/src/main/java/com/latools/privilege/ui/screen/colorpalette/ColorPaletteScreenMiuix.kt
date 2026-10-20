@@ -310,7 +310,8 @@ fun ColorPaletteScreenMiuix(
                         }
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_floating_bottom_bar),
-                            summary = stringResource(id = R.string.settings_floating_bottom_bar_summary),
+                            summary = stringResource(id = R.string.settings_floating_bottom_bar_summary) +
+                                if (com.latools.privilege.ui.util.FloatingBarSupport.isSupported()) "" else "（当前 Android 版本不支持，已自动关闭）",
                             startAction = {
                                 Icon(
                                     Icons.Rounded.CallToAction,
