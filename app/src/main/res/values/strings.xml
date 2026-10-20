@@ -373,4 +373,8 @@
     <string name="settings_rish">Terminal privilege command (rish)</string>
     <string name="settings_rish_summary">Deploy to /sdcard/Download/latools-rish/ and copy the command — paste it into Termux / MT terminal to get a shell</string>
     <string name="settings_rish_copied">Command copied — paste it into Termux / MT terminal to get a shell</string>
+    <string name="settings_adb_boot_autostart">开机自启</string>
+    <string name="settings_adb_boot_autostart_summary">开机后自动打开无线调试并重新连上 ADB（ROOT / Dhizuku / Shizuku 三选一，无需手动操作）</string>
+    <string name="adb_boot_channel">ADB 开机自启</string>
+    <string name="adb_boot_failed_title">ADB 开机自启未完成</string>
 </resources>

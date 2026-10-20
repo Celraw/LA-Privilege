@@ -47,6 +47,11 @@ class BootReceiver : BroadcastReceiver() {
         KeepAliveGuardService.start(context)
         PrivilegeKeepAliveService.start(context)
         ResurrectionScheduler.arm(context)
+
+        // ADB 开机自启：开关打开时，等系统拉起 adbd 后自动恢复无线调试 + 服务端
+        if (com.latools.privilege.privilege.AdbBootAutoStart.isEnabled(context)) {
+            com.latools.privilege.privilege.AdbBootService.start(context)
+        }
     }
 
     private companion object {

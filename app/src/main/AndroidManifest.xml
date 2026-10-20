@@ -370,6 +370,10 @@
         </receiver>
 
         <service
+            android:name=".privilege.AdbBootService"
+            android:exported="false" />
+
+        <service
             android:name=".ui.util.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

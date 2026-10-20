@@ -9,15 +9,16 @@ import android.util.AtomicFile;
 
 import androidx.annotation.Nullable;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+
+import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,16 +32,21 @@ import rikka.shizuku.server.ktx.HandlerKt;
 
 public class ShizukuConfigManager extends ConfigManager {
 
-    private static final Gson GSON_IN = new GsonBuilder()
-            .create();
-    private static final Gson GSON_OUT = new GsonBuilder()
-            .setVersion(ShizukuConfig.LATEST_VERSION)
-            .create();
-
     private static final long WRITE_DELAY = 10 * 1000;
 
     private static final File FILE = new File("/data/user_de/0/com.android.shell/shizuku.json");
     private static final AtomicFile ATOMIC_FILE = new AtomicFile(FILE);
+
+    private static String readAll(InputStream stream) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        char[] buffer = new char[8192];
+        InputStreamReader reader = new InputStreamReader(stream);
+        int count;
+        while ((count = reader.read(buffer)) > 0) {
+            sb.append(buffer, 0, count);
+        }
+        return sb.toString();
+    }
 
     public static ShizukuConfig load() {
         FileInputStream stream;
@@ -53,7 +59,7 @@ public class ShizukuConfigManager extends ConfigManager {
 
         ShizukuConfig config = null;
         try {
-            config = GSON_IN.fromJson(new InputStreamReader(stream), ShizukuConfig.class);
+            config = ShizukuConfig.fromJson(new JSONObject(readAll(stream)));
         } catch (Throwable tr) {
             LOGGER.w(tr, "load config");
         } finally {
@@ -78,7 +84,7 @@ public class ShizukuConfigManager extends ConfigManager {
             }
 
             try {
-                String json = GSON_OUT.toJson(config);
+                String json = config.toJson().toString();
                 stream.write(json.getBytes());
 
                 ATOMIC_FILE.finishWrite(stream);

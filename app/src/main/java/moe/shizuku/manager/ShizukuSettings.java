@@ -9,7 +9,6 @@ import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatDelegate;
 
 import java.lang.annotation.Retention;
 import java.util.Locale;
@@ -84,11 +83,20 @@ public class ShizukuSettings {
         getPreferences().edit().putInt("mode", method).apply();
     }
 
-    @AppCompatDelegate.NightMode
+    /**
+     * 与 {@code androidx.appcompat.app.AppCompatDelegate} 的取值保持一致。
+     *
+     * 这里原本直接引用 AppCompatDelegate 的注解和两个常量，导致整个 appcompat
+     * （连带 fragment / loader / savedstate 一整串）被打进 APK —— 为了两个 int
+     * 常量引入一整套 UI 库并不划算，所以改成等值的本地常量。
+     */
+    private static final int MODE_NIGHT_FOLLOW_SYSTEM = -1;
+    private static final int MODE_NIGHT_YES = 2;
+
     public static int getNightMode() {
-        int defValue = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        int defValue = MODE_NIGHT_FOLLOW_SYSTEM;
         if (EnvironmentUtils.isWatch(ActivityThread.currentActivityThread().getApplication())) {
-            defValue = AppCompatDelegate.MODE_NIGHT_YES;
+            defValue = MODE_NIGHT_YES;
         }
         return getPreferences().getInt(NIGHT_MODE, defValue);
     }

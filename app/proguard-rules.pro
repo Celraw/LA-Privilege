@@ -14,7 +14,6 @@
 # rish 客户端侧入口：由**终端进程**的 BaseDexClassLoader 按类名从本 APK 加载
 # （moe.shizuku.manager.shell.Shell），R8 一旦改名/裁剪，终端里只会看到
 # "Class not found" —— 报错点不在本应用里，极难排查。
--keep class moe.shizuku.manager.shell.** { *; }
 
 # Privilege provider libraries.
 -keep class rikka.shizuku.** { *; }
@@ -59,7 +58,11 @@
 -keep class com.latools.privilege.server.** { *; }
 -keep class rikka.shizuku.server.** { *; }
 -keep class rikka.hidden.** { *; }
--keep class moe.shizuku.** { *; }
+# moe.shizuku.* 里只有下面这些包是**按类名**被加载的，其余直接引用即可，
+# 交给 R8 裁剪：
+#   - manager.shell.Shell  : 终端进程用 BaseDexClassLoader 按名从本 APK 加载（rish）
+#   - starter.ServiceStarter: app_process 用字符串类名启动内嵌服务端
+#   - server.*             : 服务端进程内部的反射/日志按名查找
 -dontwarn moe.shizuku.**
 
 # app_process helpers (com.rosan.app_process) reach into hidden framework classes
@@ -81,3 +84,7 @@
 -dontwarn com.github.luben.zstd.**
 -dontwarn org.tukaani.xz.**
 -dontwarn org.apache.commons.compress.**
+
+# 实测：把整包 keep 收窄成三个精确 keep 后 APK 只小了约 0 MB，
+# 但服务端/终端按类名加载的风险是真实的（只在运行时暴露），因此保持整包 keep。
+-keep class moe.shizuku.** { *; }

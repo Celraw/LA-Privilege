@@ -23,6 +23,10 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import com.latools.privilege.privilege.AdbBootAutoStart
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -64,6 +68,8 @@ fun SettingPagerMiuix(
     val barColor = if (blurActive) Color.Transparent else colorScheme.surface
     val loadingDialog = rememberLoadingDialog()
     val showSendLogDialog = rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    var adbBootEnabled by rememberSaveable { mutableStateOf(AdbBootAutoStart.isEnabled(context)) }
 
     Scaffold(
         topBar = {
@@ -109,6 +115,23 @@ fun SettingPagerMiuix(
                                 },
                                 checked = uiState.checkModuleUpdate,
                                 onCheckedChange = actions.onSetCheckModuleUpdate
+                            )
+                        }
+
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            SwitchPreference(
+                                title = stringResource(id = R.string.settings_adb_boot_autostart),
+                                summary = stringResource(id = R.string.settings_adb_boot_autostart_summary) +
+                                    "\n当前通道：" + AdbBootAutoStart.channel(context).label,
+                                checked = adbBootEnabled,
+                                onCheckedChange = { want ->
+                                    adbBootEnabled = want
+                                    if (want) AdbBootAutoStart.enable(context) else AdbBootAutoStart.disable(context)
+                                }
                             )
                         }
                     }

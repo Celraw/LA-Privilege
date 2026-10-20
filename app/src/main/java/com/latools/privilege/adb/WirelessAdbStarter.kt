@@ -134,6 +134,18 @@ object WirelessAdbStarter {
             // StarterActivity reports success only when the binder is here.
             awaitService()
 
+            /*
+             * Shevery 通道铺路：此刻我们手里有一次 adb shell，
+             * 把自己授到 WRITE_SECURE_SETTINGS（development 标志权限，shell 可授）。
+             * 之后开机模块能以自己身份打开无线调试，配合已保存的 adb key 实现无人值守自启。
+             */
+            runCatching {
+                startAdb(
+                    port,
+                    "pm grant " + context.packageName + " android.permission.WRITE_SECURE_SETTINGS",
+                )
+            }.onFailure { Log.w(TAG, "self-grant failed: " + it.message) }
+
             Result.success(
                 output.ifBlank { context.getString(R.string.notification_adb_pairing_succeed_text) }
             )
@@ -175,7 +187,7 @@ object WirelessAdbStarter {
     }
 
     /** `StarterActivity.ViewModel.startAdb()` - the sequence Shizuku runs, verbatim. */
-    private fun startAdb(port: Int): String {
+    private fun startAdb(port: Int, command: String = Starter.internalCommand): String {
         val key = try {
             AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
         } catch (e: Throwable) {
@@ -186,7 +198,7 @@ object WirelessAdbStarter {
         AdbClient(LocalAdbScanner.HOST, port, key).apply {
             try {
                 connect()
-                shellCommand(Starter.internalCommand) { bytes ->
+                shellCommand(command) { bytes ->
                     output.append(String(bytes, Charsets.UTF_8))
                 }
             } finally {

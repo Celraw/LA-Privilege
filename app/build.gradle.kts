@@ -94,6 +94,21 @@ android {
         }
     }
 
+    /*
+     * ABI 分包：native 库（Conscrypt/libadb/librish/libshizuku）4 个 ABI 合计约 3.59 MB，
+     * 但每台设备只用得上其中一份。拆包后主流 64 位手机只下 ~4.2 MB，功能一个不少 ——
+     * 无线调试、ADB 配对、rish 全部保留，只是各 ABI 各带各的 so。
+     * isUniversalApk 保留一个全 ABI 包，发给不确定架构的设备/模拟器时装它。
+     */
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildFeatures {
         aidl = true
         buildConfig = true
@@ -185,7 +200,16 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("release")) {
-        it.packaging.resources.excludes.addAll(listOf("META-INF/**", "kotlin/**", "**.bin"))
+        it.packaging.resources.excludes.addAll(
+            listOf(
+                "META-INF/**",
+                "kotlin/**",
+                "**.bin",
+                // BouncyCastle 后量子算法查找表：压缩后 1.15 MB，我们只用 BC 生成
+                // ADB 自签名证书，Picnic/LowMC 永远走不到，剔掉不影响任何代码路径。
+                "org/bouncycastle/pqc/**",
+            )
+        )
     }
 }
 
@@ -227,7 +251,6 @@ dependencies {
     compileOnly(libs.rikka.hidden.stub)
     implementation(libs.rikka.refine.runtime)
     compileOnly(libs.rikka.refine.annotation)
-    implementation(libs.gson)
 
     implementation(libs.dev.rikka.rikkax.parcelablelist)
 
@@ -245,11 +268,6 @@ dependencies {
 
     // BouncyCastle builds the ADB key certificate (Shizuku uses the same).
     implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
-
-    // Helpers the ported Shizuku pairing/starter code uses (unsafeLazy, BuildUtils)
-    // and ShizukuSettings' AppCompatDelegate reference.
-    implementation("dev.rikka.rikkax.core:core-ktx:1.4.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
 
     // Standalone Conscrypt: the pairing handshake needs to export keying material
     // from the TLS session, and the platform's
