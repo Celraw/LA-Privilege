@@ -9,6 +9,7 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.latools.privilege.PrivilegeApi
+import com.latools.privilege.privilege.PrivilegeBackend
 import com.latools.privilege.data.model.AppInfo
 import com.latools.privilege.data.model.WEBVIEW_ZYGOTE_PROFILE_KEY
 import com.latools.privilege.data.model.WEBVIEW_ZYGOTE_UID
@@ -48,10 +49,22 @@ class SuperUserRepositoryImpl : SuperUserRepository {
                         (ai.flags and ApplicationInfo.FLAG_HAS_CODE) != 0
                 }.map { pkg ->
                     val ai = pkg.applicationInfo!!
+                    /*
+                     * 只有声明了 Shizuku / Dhizuku API 权限的应用才可能被授权，
+                     * 也只有它们值得花一次 Binder 去问 Shizuku flags。
+                     * 400 个应用里这类通常只有十几个 —— 原来每个都问，列表要卡几秒。
+                     */
+                    val declareCheck = PrivilegeBackend
+                        .declaredBy(pkg.requestedPermissions?.toList())
+                        .isNotEmpty()
                     AppInfo(
                         label = ai.loadLabel(pm).toString(),
                         packageInfo = pkg,
-                        profile = PrivilegeApi.getAppProfile(pkg.packageName, ai.uid),
+                        profile = PrivilegeApi.getAppProfile(
+                            pkg.packageName,
+                            ai.uid,
+                            checkShizukuFlags = declareCheck,
+                        ),
                     )
                 }.toMutableList()
 
@@ -82,9 +95,21 @@ class SuperUserRepositoryImpl : SuperUserRepository {
         withContext(Dispatchers.IO) {
             runCatching {
                 if (currentApps.isEmpty()) return@runCatching emptyList()
-                currentApps.map {
-                    it.copy(profile = PrivilegeApi.getAppProfile(it.profileKey, it.uid))
+                val start = SystemClock.elapsedRealtime()
+                val refreshed = currentApps.map {
+                    val declareCheck = PrivilegeBackend
+                        .declaredBy(it.packageInfo.requestedPermissions?.toList())
+                        .isNotEmpty()
+                    it.copy(
+                        profile = PrivilegeApi.getAppProfile(
+                            it.profileKey,
+                            it.uid,
+                            checkShizukuFlags = declareCheck,
+                        ),
+                    )
                 }
+                Log.i(TAG, "profiles refreshed in ${SystemClock.elapsedRealtime() - start}ms")
+                refreshed
             }
         }
 

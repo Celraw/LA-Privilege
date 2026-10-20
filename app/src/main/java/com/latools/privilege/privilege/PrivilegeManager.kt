@@ -3,6 +3,7 @@ package com.latools.privilege.privilege
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import com.latools.privilege.grant.GrantRecord
@@ -38,6 +39,30 @@ object PrivilegeManager {
     private const val KEY_PREFERRED = "preferred_backend"
 
     private var appContext: Context? = null
+
+    /*
+     * pingBinder() 本身就是一次 Binder 调用。应用列表要为几百个应用判定授权，
+     * 原来每个应用探三次 —— 一次列表加载就是上千次 IPC。
+     * 这里缓存 1 秒：同一批查询只探一次，状态也不会明显滞后。
+     */
+    @Volatile private var pingCachedAt = 0L
+    @Volatile private var pingCachedValue = false
+
+    /** 缓存版 [Shizuku.pingBinder]（1 秒 TTL）。 */
+    fun shizukuRunningCached(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - pingCachedAt < 1_000L) return pingCachedValue
+        pingCachedValue = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        pingCachedAt = now
+        return pingCachedValue
+    }
+
+    /** 本地授权表判定（不碰 Shizuku），供批量场景使用。 */
+    fun localGrantedFor(uid: Int, backend: PrivilegeBackend): Boolean =
+        ::grants.isInitialized && grants.isGranted(uid, backend)
+
+    fun localBlocked(uid: Int): Boolean = ::grants.isInitialized && grants.isBlocked(uid)
+
     private var shizukuBackend: ShizukuBackend? = null
     private var dhizukuBackend: DhizukuBackend? = null
     private var keepAliveRunning = false
@@ -361,9 +386,21 @@ object PrivilegeManager {
     }
 
     /** True when [uid] may borrow [backend]. */
-    fun isGrantedFor(uid: Int, backend: PrivilegeBackend): Boolean {
+    /**
+     * @param checkShizukuFlags 传 false 时只用本地授权表判定。
+     *   批量加载应用列表时，对「没有声明 Shizuku 权限、也不在本地授权表」的应用
+     *   没必要去问 Shizuku —— 它不可能被授权，问了只是多一次 IPC。
+     */
+    fun isGrantedFor(
+        uid: Int,
+        backend: PrivilegeBackend,
+        checkShizukuFlags: Boolean = true,
+    ): Boolean {
         if (!::grants.isInitialized) return false
-        if (backend == PrivilegeBackend.SHIZUKU && runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+        if (checkShizukuFlags &&
+            backend == PrivilegeBackend.SHIZUKU &&
+            shizukuRunningCached()
+        ) {
             return runCatching {
                 Shizuku.getFlagsForUid(uid, ConfigManager.MASK_PERMISSION) and
                     ConfigManager.FLAG_ALLOWED != 0
@@ -382,7 +419,7 @@ object PrivilegeManager {
 
     fun isBlocked(uid: Int): Boolean {
         if (!::grants.isInitialized) return false
-        val shizukuBlocked = if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+        val shizukuBlocked = if (shizukuRunningCached()) {
             runCatching {
                 Shizuku.getFlagsForUid(uid, ConfigManager.MASK_PERMISSION) and
                     ConfigManager.FLAG_DENIED != 0

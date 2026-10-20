@@ -112,12 +112,28 @@ object PrivilegeApi {
      * Profile of an app: [Profile.allowSu] now means "this app may use the
      * central privilege service".
      */
-    fun getAppProfile(key: String?, uid: Int): Profile {
+    fun getAppProfile(
+        key: String?,
+        uid: Int,
+        /**
+         * 批量加载应用列表时传 false：对「没有声明 Shizuku / Dhizuku 权限」的应用跳过
+         * Shizuku flags 查询。它不可能拿到那份授权，问了只是多一次 IPC。
+         */
+        checkShizukuFlags: Boolean = true,
+    ): Profile {
         val resolvedUid = if (uid > 0) uid else resolveUid(key.orEmpty())
         val record = PrivilegeManager.grantedApps().firstOrNull { it.uid == resolvedUid }
-        val allowShizuku = PrivilegeManager.isGrantedFor(resolvedUid, PrivilegeBackend.SHIZUKU)
+        val allowShizuku = PrivilegeManager.isGrantedFor(
+            resolvedUid,
+            PrivilegeBackend.SHIZUKU,
+            checkShizukuFlags,
+        )
         val allowDhizuku = PrivilegeManager.isGrantedFor(resolvedUid, PrivilegeBackend.DHIZUKU)
-        val blocked = PrivilegeManager.isBlocked(resolvedUid)
+        val blocked = if (checkShizukuFlags) {
+            PrivilegeManager.isBlocked(resolvedUid)
+        } else {
+            PrivilegeManager.localBlocked(resolvedUid)
+        }
         return Profile(
             name = key ?: record?.packageName.orEmpty(),
             currentUid = if (resolvedUid > 0) resolvedUid else 0,

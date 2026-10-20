@@ -23,8 +23,21 @@ import com.latools.privilege.ui.util.resolveDeviceName
 
 class HomeViewModel : ViewModel() {
 
-    private val _uiState = MutableStateFlow(buildState())
+    /*
+     * ⚠️ 初始状态必须是"轻量"的。
+     *
+     * ViewModel 在主线程构造，而 buildState() 里有两件重活：
+     *   · getSELinuxStatusRaw() —— 走 Shizuku 执行 `getenforce`（一次 IPC + 进程启动）
+     *   · getSuperuserCount()   —— getInstalledPackages() + 对每个声明了后端权限的应用 IPC
+     * 直接在主线程跑，进首页就会明显卡一下。所以先用占位值把界面撑起来，
+     * 真实数据在 init 的后台刷新里补齐（[refresh] 已经在 Dispatchers.IO 上执行）。
+     */
+    private val _uiState = MutableStateFlow(buildState(initial = true))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    init {
+        refresh()
+    }
 
     fun refresh() {
         viewModelScope.launch {
@@ -33,7 +46,10 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    private fun buildState(): HomeUiState {
+    /**
+     * @param initial 为 true 时跳过需要 IPC/shell 的字段，只做本地廉价读取
+     */
+    private fun buildState(initial: Boolean = false): HomeUiState {
         val privilegeStatus = PrivilegeManager.status.value
         val managerVersion = getManagerVersion(privilegeApp)
 
@@ -56,7 +72,7 @@ class HomeViewModel : ViewModel() {
             shizukuGranted = privilegeStatus.shizukuGranted,
             dhizukuAvailable = privilegeStatus.dhizukuAvailable,
             dhizukuGranted = privilegeStatus.dhizukuGranted,
-            grantedAppCount = PrivilegeApi.getSuperuserCount(),
+            grantedAppCount = if (initial) 0 else PrivilegeApi.getSuperuserCount(),
             /*
              * 看护报的是 uid 2000 的 shell 看护（KeepAliveManager）有没有被下发成功。
              *
@@ -69,7 +85,8 @@ class HomeViewModel : ViewModel() {
                 managerVersion = "${managerVersion.versionName} (${managerVersion.versionCode}-${PrivilegeApi.managerUAPIVersion})",
                 deviceModel = resolveDeviceName(),
                 fingerprint = Build.FINGERPRINT,
-                selinuxStatus = getSELinuxStatusRaw(),
+                // `getenforce` 要经 Shizuku 执行，首帧不等它
+                selinuxStatus = if (initial) "Unknown" else getSELinuxStatusRaw(),
                 seccompStatus = runCatching {
                     Os.prctl(21 /* PR_GET_SECCOMP */, 0, 0, 0, 0)
                 }.getOrDefault(-1),

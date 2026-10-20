@@ -17,7 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.latools.privilege.R
 import moe.shizuku.manager.ShizukuSettings
-import rikka.core.ktx.unsafeLazy
+import moe.shizuku.common.util.unsafeLazy
 import java.net.ConnectException
 
 @TargetApi(Build.VERSION_CODES.R)
@@ -141,7 +141,7 @@ class AdbPairingService : Service() {
             }.getOrNull() ?: return@launch
 
             while (started) {
-                val port = runCatching { LocalAdbScanner.findPairingPort(key, 5_000L) }
+                val port = runCatching { LocalAdbScanner.findPairingPort(this@AdbPairingService, key, 5_000L) }
                     .onFailure { Log.w(tag, "scan failed", it) }
                     .getOrNull()
                     ?: continue

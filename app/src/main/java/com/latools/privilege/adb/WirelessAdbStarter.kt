@@ -14,6 +14,9 @@ import androidx.lifecycle.Observer
 import com.latools.privilege.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.ShizukuSettings
@@ -120,8 +123,7 @@ object WirelessAdbStarter {
             // The connect port is advertised over mDNS as well.
             LocalNetworkPermissionActivity.ensure(context)
 
-            val port = awaitConnectPort(context)
-                ?: LocalAdbScanner.findConnectPort(DISCOVERY_TIMEOUT_MS)
+            val port = discoverConnectPort(context)
                 ?: error(context.getString(R.string.cannot_connect_port))
 
             Log.i(TAG, "starting the service over $HOST:$port")
@@ -142,9 +144,12 @@ object WirelessAdbStarter {
             // the user to find the pair button. Do it here instead: start the
             // pairing search, which asks for the code and runs the activation
             // script by itself as soon as the handshake succeeds.
+            //
+            // 配对通知已经弹出，所以这不再是"失败"：界面若显示红色失败、同时旁边
+            // 又冒出配对通知，用户会以为两边互相矛盾。返回成功文案更容易理解。
             startPairing(context)
 
-            Result.failure(readable(context, t))
+            Result.success(context.getString(R.string.adb_pairing_searching))
         }
     }
 
@@ -214,6 +219,38 @@ object WirelessAdbStarter {
 
         if (received == null && !Shizuku.pingBinder()) {
             error("service started but its binder never reached the app")
+        }
+    }
+
+    /**
+     * mDNS 与本地扫描**并行竞速**，谁先给出端口用谁。
+     *
+     * 原来先死等 mDNS 5 秒再扫描：
+     *   · Android 16 未授权 ACCESS_LOCAL_NETWORK 时 mDNS 必然空转，
+     *     每次激活固定白等 5 秒；
+     *   · 授权时 mDNS 通常几十毫秒就有结果，扫描只是兜底。
+     * 所以：未授权 → 直接扫描；已授权 → 两边同时跑，取先到的。
+     */
+    private suspend fun discoverConnectPort(context: Context): Int? = coroutineScope {
+        val scanner = async { LocalAdbScanner.findConnectPort(context, DISCOVERY_TIMEOUT_MS) }
+        val mdns = if (LocalNetworkPermissionActivity.isGranted(context)) {
+            async { awaitConnectPort(context) }
+        } else {
+            Log.i(TAG, "ACCESS_LOCAL_NETWORK not granted, skipping mDNS")
+            null
+        }
+        try {
+            if (mdns == null) {
+                scanner.await()
+            } else {
+                select {
+                    mdns.onAwait { it }
+                    scanner.onAwait { it }
+                }
+            }
+        } finally {
+            mdns?.cancel()
+            scanner.cancel()
         }
     }
 
