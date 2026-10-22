@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    提权模块启动图标 · 主题图标（Android 13+ Monochrome）
+
+    主题图标只保留一个纯色剪影：窗口轮廓 + 提示符 + 光标 + 钥匙。
+    细节（三色圆点、灰条、钥匙标签底色）全部去掉 —— 那些在单色遮罩下只会变成噪点。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -6,17 +12,59 @@
     android:viewportHeight="108">
 
     <group
-        android:scaleX="0.135"
-        android:scaleY="0.135">
-        <path
-            android:pathData="M 259 259 H 541 V 541 H 259 V 259 Z"
-            android:strokeWidth="18"
-            android:strokeColor="#000000" />
-        <path
-            android:fillColor="#000000"
-            android:pathData="M 257 257 H 407 V 407 H 257 V 257 Z" />
-        <path
-            android:fillColor="#000000"
-            android:pathData="M 393 393 H 543 V 543 H 393 V 393 Z" />
+        android:scaleX="0.1"
+        android:scaleY="0.1"
+        android:translateX="-3.8"
+        android:translateY="-4.2">
+
+        <group
+            android:pivotX="578"
+            android:pivotY="588"
+            android:rotation="-5">
+
+            <!-- 窗口外框 -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M342,290 H680 C715,290 744,319 744,354 V668 C744,703 715,732 680,732 H342 C307,732 278,703 278,668 V354 C278,319 307,290 342,290 Z"
+                android:strokeColor="#000000"
+                android:strokeWidth="22" />
+
+            <!-- 标题栏分割线 -->
+            <path
+                android:fillColor="#000000"
+                android:pathData="M278,352 H744 V382 H278 Z" />
+
+            <!-- 提示符 -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M372,470 L440,524 L372,578"
+                android:strokeColor="#000000"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="40" />
+
+            <!-- 光标 -->
+            <path
+                android:fillColor="#000000"
+                android:pathData="M500,552 H606 C616,552 624,560 624,570 C624,580 616,588 606,588 H500 C490,588 482,580 482,570 C482,560 490,552 500,552 Z" />
+        </group>
+
+        <!-- 钥匙（简化：环 + 杆 + 一齿） -->
+        <group
+            android:pivotX="793"
+            android:pivotY="801"
+            android:rotation="14">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M763,770 A30,30 0 1 0 823,770 A30,30 0 1 0 763,770 Z"
+                android:strokeColor="#000000"
+                android:strokeWidth="16" />
+            <path
+                android:fillColor="#000000"
+                android:pathData="M785,796 H801 C805,796 808,799 808,803 V855 C808,859 805,862 801,862 H785 C781,862 778,859 778,855 V803 C778,799 781,796 785,796 Z" />
+            <path
+                android:fillColor="#000000"
+                android:pathData="M800,826 H824 C827,826 830,829 830,832 C830,835 827,838 824,838 H800 Z" />
+        </group>
     </group>
 </vector>

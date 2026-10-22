@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    提权模块启动图标 · 自适应图标前景层
+
+    设计：一叠贴纸（墨绿终端窗口 + 后层卡片）+ 右下角琥珀色钥匙标签。
+    版式在 1024×1024 的设计稿里定稿，这里用 group 的 scale/translate
+    把内容缩进到 108dp 画布的安全区（约 60dp 宽），避免被圆形/方形遮罩裁掉。
+
+    注意：VectorDrawable 的 group 变换是 scale → rotate → translate，
+    translate 用父级（viewport）单位，所以先缩到 0.10，再平移居中。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -6,17 +16,114 @@
     android:viewportHeight="108">
 
     <group
-        android:scaleX="0.135"
-        android:scaleY="0.135">
-        <path
-            android:pathData="M 259 259 H 541 V 541 H 259 V 259 Z"
-            android:strokeWidth="18"
-            android:strokeColor="@color/ic_launcher_foreground" />
-        <path
-            android:fillColor="@color/ic_launcher_foreground"
-            android:pathData="M 257 257 H 407 V 407 H 257 V 257 Z" />
-        <path
-            android:fillColor="@color/ic_launcher_foreground"
-            android:pathData="M 393 393 H 543 V 543 H 393 V 393 Z" />
+        android:scaleX="0.1"
+        android:scaleY="0.1"
+        android:translateX="-3.8"
+        android:translateY="-4.2">
+
+        <!-- ================= 贴纸组（整体逆时针 5°） ================= -->
+        <group
+            android:pivotX="578"
+            android:pivotY="588"
+            android:rotation="-5">
+
+            <!-- 后层：墨绿卡片，向右下错位，形成贴纸堆叠 -->
+            <path
+                android:fillColor="#2E6153"
+                android:pathData="M370,322 H708 C743,322 772,351 772,386 V700 C772,735 743,764 708,764 H370 C335,764 306,735 306,700 V386 C306,351 335,322 370,322 Z"
+                android:strokeColor="#26544A"
+                android:strokeWidth="4" />
+
+            <!-- 前层：终端窗口 -->
+            <path
+                android:fillColor="#14201F"
+                android:pathData="M342,290 H680 C715,290 744,319 744,354 V668 C744,703 715,732 680,732 H342 C307,732 278,703 278,668 V354 C278,319 307,290 342,290 Z"
+                android:strokeColor="#0B1413"
+                android:strokeWidth="5" />
+
+            <!-- 标题栏 -->
+            <path
+                android:fillColor="#1D2C29"
+                android:pathData="M342,290 H680 C715,290 744,319 744,354 V372 H278 V354 C278,319 307,290 342,290 Z" />
+            <path
+                android:fillColor="#0F1A18"
+                android:pathData="M278,368 H744 V374 H278 Z" />
+
+            <!-- 三个窗口圆点 -->
+            <path
+                android:fillColor="#E2605A"
+                android:pathData="M329,331 A13,13 0 1 0 355,331 A13,13 0 1 0 329,331 Z" />
+            <path
+                android:fillColor="#E9B44C"
+                android:pathData="M373,331 A13,13 0 1 0 399,331 A13,13 0 1 0 373,331 Z" />
+            <path
+                android:fillColor="#5FB47C"
+                android:pathData="M417,331 A13,13 0 1 0 443,331 A13,13 0 1 0 417,331 Z" />
+
+            <!-- 提示符 > -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M352,452 L432,516 L352,580"
+                android:strokeColor="#8CF0C6"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:strokeWidth="36" />
+
+            <!-- 光标长条 -->
+            <path
+                android:fillColor="#8CF0C6"
+                android:pathData="M488,546 H602 C612,546 620,554 620,564 C620,574 612,582 602,582 H488 C478,582 470,574 470,564 C470,554 478,546 488,546 Z" />
+
+            <!-- 光标尾块 -->
+            <path
+                android:fillColor="#668CF0C6"
+                android:pathData="M654,546 H668 C676,546 682,552 682,560 C682,568 676,574 668,574 H654 C646,574 640,568 640,560 C640,552 646,546 654,546 Z" />
+
+            <!-- 命令历史：两行灰条 -->
+            <path
+                android:fillColor="#3B4C49"
+                android:pathData="M360,622 H630 C634,622 638,626 638,630 C638,634 634,638 630,638 H360 C356,638 352,634 352,630 C352,626 356,622 360,622 Z" />
+            <path
+                android:fillColor="#334441"
+                android:pathData="M360,654 H540 C544,654 548,658 548,662 C548,666 544,670 540,670 H360 C356,670 352,666 352,662 C352,658 356,654 360,654 Z" />
+
+            <!-- 左上角反光 -->
+            <path
+                android:fillColor="#0CFFFFFF"
+                android:pathData="M300,306 L470,306 L300,430 Z" />
+        </group>
+
+        <!-- ================= 右下角：琥珀色钥匙标签（顺时针 14°） ================= -->
+        <group
+            android:pivotX="793"
+            android:pivotY="801"
+            android:rotation="14">
+
+            <path
+                android:fillColor="#E9B44C"
+                android:pathData="M756,716 H830 C856,716 878,738 878,764 V838 C878,864 856,886 830,886 H756 C730,886 708,864 708,838 V764 C708,738 730,716 756,716 Z"
+                android:strokeColor="#D09C34"
+                android:strokeWidth="4" />
+
+            <!-- 钥匙环 -->
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M763,770 A30,30 0 1 0 823,770 A30,30 0 1 0 763,770 Z"
+                android:strokeColor="#3A2F14"
+                android:strokeWidth="14" />
+
+            <!-- 钥匙杆 -->
+            <path
+                android:fillColor="#3A2F14"
+                android:pathData="M786,796 H800 C804,796 807,799 807,803 V855 C807,859 804,862 800,862 H786 C782,862 779,859 779,855 V803 C779,799 782,796 786,796 Z" />
+
+            <!-- 两枚齿 -->
+            <path
+                android:fillColor="#3A2F14"
+                android:pathData="M800,826 H820 C823,826 826,829 826,832 C826,835 823,838 820,838 H800 Z" />
+            <path
+                android:fillColor="#3A2F14"
+                android:pathData="M800,848 H814 C817,848 820,851 820,854 C820,857 817,860 814,860 H800 Z" />
+        </group>
     </group>
 </vector>
