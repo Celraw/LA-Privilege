@@ -29,6 +29,47 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_ALLOWED
 import rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_IS_ONETIME
 
+
+/**
+ * 当前这个授权页是被谁拉起来的（API 34 公开方法，低版本反射）。
+ *
+ * Shizuku/Dhizuku 的授权页本来就该由**服务端**拉起：服务端→uid/pid→弹窗→回信。
+ * 但如果第三方应用自己 startActivity 拉起本页，它就能带着自己的 uid 骗用户点“允许”，
+ * 而本页会直接 grantApp —— 这是一条绕过“服务端发起”的提权路径。
+ *
+ * 返回 -1 表示读不到（低版本/反射被拦），此时保持原行为，避免误伤正常授权流程。
+ */
+private fun launchedFromUidCompat(activity: android.app.Activity): Int {
+    return try {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            activity.launchedFromUid
+        } else {
+            @Suppress("PrivateApi")
+            (android.app.Activity::class.java.getMethod("getLaunchedFromUid").invoke(activity) as? Int) ?: -1
+        }
+    } catch (_: Throwable) {
+        -1
+    }
+}
+
+/**
+ * 普通第三方应用直接拉起授权页 → 视为可疑。
+ * 系统/root/shell（0/1000/2000）、本应用自身、Dhizuku 所有者允许。
+ */
+private fun isSelfLaunched(activity: android.app.Activity): Boolean {
+    val from = launchedFromUidCompat(activity)
+    if (from < 0) return false
+    if (from == 0 || from == 1000 || from == 2000) return false
+    if (from == activity.applicationInfo.uid) return false
+    val dhizukuOwnerUid = runCatching {
+        activity.packageManager.getApplicationInfo(
+            com.rosan.dhizuku.api.Dhizuku.getOwnerPackageName(), 0
+        ).uid
+    }.getOrDefault(-1)
+    if (from == dhizukuOwnerUid) return false
+    return true
+}
+
 /** Permission UI expected by an unmodified Shizuku client. */
 class ShizukuPermissionActivity : ComponentActivity() {
     private var answered = false

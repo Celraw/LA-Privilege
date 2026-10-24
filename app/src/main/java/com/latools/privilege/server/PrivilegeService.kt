@@ -30,6 +30,9 @@ import kotlinx.coroutines.launch
  */
 class PrivilegeService : Service() {
 
+    /** uid -> 上次弹授权页时间（限流）。 */
+    private val lastPromptAt = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val binder = object : IPrivilegeService.Stub() {
@@ -67,6 +70,16 @@ class PrivilegeService : Service() {
                 runCatching { callback.onGrantResult(true) }
                 return
             }
+
+            // 限流：同一 uid 10 秒内最多弹一次授权页，防止被反复拉起骚扰/钓鱼
+            val now = System.currentTimeMillis()
+            val last = lastPromptAt[uid] ?: 0L
+            if (now - last < 10_000L) {
+                Log.i(TAG, "requestGrant uid=$uid rate-limited")
+                runCatching { callback.onGrantResult(false) }
+                return
+            }
+            lastPromptAt[uid] = now
 
             PendingGrantRequests.add(uid, packageName, label, declared, callback)
             Log.i(
