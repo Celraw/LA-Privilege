@@ -81,6 +81,21 @@ object LocalAdbScanner {
     /** 缓存有效期：无线调试开关/配对状态一变端口就变，10 分钟内校验一次即可。 */
     private const val CACHE_TTL_MS = 10 * 60 * 1000L
 
+    /**
+     * 常见 adb 端口：先试这些，命中率最高的路径完全跳过全量扫描。
+     * 5037 是本机 adb server，5555 是无线调试/模拟器默认口。
+     */
+    private val WELL_KNOWN_PORTS = intArrayOf(5037, 5555, 5554, 5585)
+
+    /**
+     * 无线调试的随机端口几乎都落在 30000~50000（AOSP 从 ephemeral 段随机分配）。
+     * 先扫这一段，再退到全量 1..65535 —— 这是“激活要等好久”的主要原因。
+     */
+    private const val RANDOM_SCAN_FIRST = 30_000
+    private const val RANDOM_SCAN_LAST = 50_000
+    private const val FAST_SCAN_THREADS = 64
+    private const val FAST_CONNECT_TIMEOUT_MS = 60
+
     private const val PREFS = "adb_ports"
     private const val KEY_CONNECT = "connect_port"
     private const val KEY_PAIRING = "pairing_port"
@@ -118,6 +133,43 @@ object LocalAdbScanner {
         done.await(maxOf(1_000L, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS)
         pool.shutdownNow()
         Log.d(TAG, "open loopback ports: ${found.sorted()}")
+        return found.sorted()
+    }
+
+    /** 只扫一段端口：用于“先扫无线调试常用段”的快路径。 */
+    private fun openPortsRange(
+        first: Int,
+        last: Int,
+        deadline: Long,
+        threads: Int = FAST_SCAN_THREADS,
+        connectTimeoutMs: Int = FAST_CONNECT_TIMEOUT_MS,
+    ): List<Int> {
+        val found = ConcurrentLinkedQueue<Int>()
+        val next = AtomicInteger(first)
+        val count = minOf(threads, last - first + 1)
+        val done = CountDownLatch(count)
+        val pool = Executors.newFixedThreadPool(count)
+        repeat(count) {
+            pool.execute {
+                try {
+                    while (System.currentTimeMillis() < deadline) {
+                        val port = next.getAndIncrement()
+                        if (port > last) break
+                        try {
+                            Socket().use { socket ->
+                                socket.connect(InetSocketAddress(HOST, port), connectTimeoutMs)
+                                found.add(port)
+                            }
+                        } catch (_: IOException) {
+                        }
+                    }
+                } finally {
+                    done.countDown()
+                }
+            }
+        }
+        done.await(maxOf(300L, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS)
+        pool.shutdownNow()
         return found.sorted()
     }
 
@@ -162,6 +214,14 @@ object LocalAdbScanner {
         if (port <= 0) null else Triple(port, at, System.currentTimeMillis() - at < CACHE_TTL_MS)
     }.getOrNull()
 
+    /** 端口变了（无线调试重开）时清掉缓存，强制下一次全量扫描。 */
+    fun clearCache(context: Context) {
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().clear().apply()
+        }
+    }
+
     private fun save(context: Context, key: String, port: Int) {
         runCatching {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -174,20 +234,47 @@ object LocalAdbScanner {
      * `AdbClient` starts with.
      */
     fun findConnectPort(context: Context, deadlineMs: Long = 15_000L): Int? {
-        // 先校验缓存：命中就直接返回（几十毫秒），端口失效则继续全量扫描
-        saved(context, KEY_CONNECT)?.let { (port, _, fresh) ->
-            if (fresh && speaksAdb(port)) {
-                Log.i(TAG, "adb connect port from cache: $port")
+        val startedAt = System.currentTimeMillis()
+
+        // ① 缓存端口：**不看 TTL**，能用就立刻返回。
+        //    端口在无线调试开着的时候通常不变；之前 10 分钟 TTL 一过就全量扫描，
+        //    正是“过一会儿再点激活要等好久”的根因。
+        saved(context, KEY_CONNECT)?.let { (port, _, _) ->
+            if (speaksAdb(port)) {
+                Log.i(TAG, "adb connect port from cache: $port (${System.currentTimeMillis() - startedAt}ms)")
+                save(context, KEY_CONNECT, port)
+                return port
+            }
+        }
+
+        // ② 已知端口
+        for (port in WELL_KNOWN_PORTS) {
+            if (speaksAdb(port)) {
+                Log.i(TAG, "adb connect port is $port (well-known)")
+                save(context, KEY_CONNECT, port)
                 return port
             }
         }
 
         val deadline = System.currentTimeMillis() + deadlineMs
+
+        // ③ 无线调试随机端口常用段（快路径）
+        val fastCandidates = openPortsRange(RANDOM_SCAN_FIRST, RANDOM_SCAN_LAST, deadline)
+        val fastPort = probeFirst(fastCandidates, deadline, minBudgetMs = 2_000L) { speaksAdb(it) }
+        if (fastPort != null) {
+            Log.i(TAG, "adb connect port is $fastPort (random range, ${System.currentTimeMillis() - startedAt}ms)")
+            save(context, KEY_CONNECT, fastPort)
+            return fastPort
+        }
+
+        // ④ 全量兜底
         val candidates = openPorts(deadline)
-        val port = probeFirst(candidates, deadline, minBudgetMs = 3_000L) { speaksAdb(it) }
+        val port = probeFirst(candidates, deadline, minBudgetMs = 2_000L) { speaksAdb(it) }
         if (port != null) {
-            Log.i(TAG, "adb connect port is $port")
+            Log.i(TAG, "adb connect port is $port (full scan, ${System.currentTimeMillis() - startedAt}ms)")
             save(context, KEY_CONNECT, port)
+        } else {
+            Log.w(TAG, "adb connect port not found after ${System.currentTimeMillis() - startedAt}ms")
         }
         return port
     }

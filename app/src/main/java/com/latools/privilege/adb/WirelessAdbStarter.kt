@@ -123,14 +123,29 @@ object WirelessAdbStarter {
             // The connect port is advertised over mDNS as well.
             LocalNetworkPermissionActivity.ensure(context)
 
-            val port = discoverConnectPort(context)
-                ?: error(context.getString(R.string.cannot_connect_port))
-
-            Log.i(TAG, "starting the service over $HOST:$port")
-
-            // StarterActivity.ViewModel.startAdb()
-            val output = startAdb(port)
-
+            /*
+             * 端口可能刚好被系统换掉（无线调试重开、adb 重建连接）。
+             * 第一次失败时清缓存 + 重新发现一次，避免直接把用户丢进配对流程。
+             */
+            var output = ""
+            var lastError: Throwable? = null
+            var usedPort = 0
+            for (attempt in 0 until 2) {
+                val port = discoverConnectPort(context)
+                    ?: error(context.getString(R.string.cannot_connect_port))
+                Log.i(TAG, "starting the service over $HOST:$port (attempt ${attempt + 1})")
+                try {
+                    output = startAdb(port)
+                    usedPort = port
+                    lastError = null
+                    break
+                } catch (t: Throwable) {
+                    lastError = t
+                    Log.w(TAG, "startAdb failed on port $port, retry", t)
+                    LocalAdbScanner.clearCache(context)
+                }
+            }
+            if (lastError != null) throw lastError
             // StarterActivity reports success only when the binder is here.
             awaitService()
 
@@ -141,7 +156,7 @@ object WirelessAdbStarter {
              */
             runCatching {
                 startAdb(
-                    port,
+                    usedPort,
                     "pm grant " + context.packageName + " android.permission.WRITE_SECURE_SETTINGS",
                 )
             }.onFailure { Log.w(TAG, "self-grant failed: " + it.message) }
