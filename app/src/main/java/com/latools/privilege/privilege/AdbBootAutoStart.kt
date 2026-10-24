@@ -126,7 +126,10 @@ object AdbBootAutoStart {
     // ------------------------------------------------------------ 三条通道
 
     private fun openWirelessDebugging(context: Context): Boolean =
-        openViaRoot() || openViaDeviceOwner(context) || openViaSelfPermission(context)
+        openViaRoot() ||
+            openViaDeviceOwner(context) ||
+            openViaDhizuku(context) ||
+            openViaSelfPermission(context)
 
     private fun openViaRoot(): Boolean = runCatching {
         val process = ProcessBuilder(
@@ -155,7 +158,34 @@ object AdbBootAutoStart {
         true
     }.getOrDefault(false)
 
+    /**
+     * 通过 Dhizuku 设备所有者身份打开无线调试。
+     *
+     * Dhizuku 后端下本模块**不是**设备所有者（DO 是 Dhizuku 自己），
+     * 所以 `isDeviceOwnerApp` 永远为 false；而 `WRITE_SECURE_SETTINGS` 在
+     * 纯 Dhizuku 设备上通常也没有被授予 → 之前开机自启会静默失败。
+     *
+     * Dhizuku 的 newProcess 以所有者身份 fork（Dhizuku 自身持有
+     * WRITE_SECURE_SETTINGS），因此这里直接走它执行 settings 命令最省事。
+     */
+    private fun openViaDhizuku(context: Context): Boolean = runCatching {
+        val backend = com.latools.privilege.privilege.DhizukuBackend(context)
+        if (!backend.granted) {
+            Log.d(TAG, "Dhizuku not granted, skip")
+            return@runCatching false
+        }
+        val outcome = backend.exec(
+            "settings put global adb_wifi_enabled 1; " +
+                "settings put global adb_enabled 1; " +
+                "settings put global adb_allowed_connection_time 0"
+        )
+        val ok = outcome.isSuccess
+        if (ok) Log.i(TAG, "wireless debugging enabled via DHIZUKU") else Log.w(TAG, "Dhizuku settings failed: ${outcome.stderr.joinToString(" ")}")
+        ok
+    }.getOrDefault(false)
+
     private fun openViaSelfPermission(context: Context): Boolean = runCatching {
+
         if (!hasWriteSecureSettings(context)) return@runCatching false
         Settings.Global.putInt(context.contentResolver, Settings.Global.ADB_ENABLED, 1)
         Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1)
