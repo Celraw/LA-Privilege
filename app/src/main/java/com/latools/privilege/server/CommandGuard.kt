@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Binder
 import android.os.Build
 import android.util.Log
+import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentHashMap
 import rikka.hidden.compat.PackageManagerApis
 
 /**
@@ -455,6 +457,54 @@ object CommandGuard {
      * @param callerUid 调用方 uid。默认取当前 Binder 事务的调用方；**异步执行路径
      *   （把命令搬到协程里）必须显式传入**，否则会读到"我们自己"，被当成自己人放行。
      */
+    /** 每个 (uid, 目标包) 最近的组件禁用时间戳，用于识别“批量禁用组件”攻击。 */
+    private val recentComponentDisables = ConcurrentHashMap<String, ArrayDeque<Long>>()
+
+    private const val BATCH_WINDOW_MS = 10_000L
+    private const val BATCH_COMPONENT_THRESHOLD = 5
+
+    /**
+     * 判断这条命令是否属于「同一个目标被连续禁用多个组件」的批量攻击。
+     *
+     * @return true = 应拦截
+     */
+    private fun detectBatchComponentDisable(
+        uid: Int,
+        caller: String?,
+        cmd: Array<String>?,
+        full: String,
+    ): Boolean {
+        if (cmd == null) return false
+        val lower = full.lowercase()
+        val isDisable = lower.contains("pm disable") ||
+            lower.contains("disable-user") ||
+            lower.contains("pm suspend") ||
+            lower.contains("setcomponentenabledsetting")
+        if (!isDisable) return false
+
+        // 只认 pkg/Component 形式；包级 disable-user 不算（正常应用管理器常用）
+        val targets = Regex("([A-Za-z][A-Za-z0-9_.]*)/(?:\\.[A-Za-z0-9_.$]+)")
+            .findAll(full)
+            .map { it.groupValues[1] }
+            .filter { it.contains('.') && !it.startsWith("android.") }
+            .toList()
+        if (targets.isEmpty()) return false
+
+        val now = System.currentTimeMillis()
+        for (pkg in targets.distinct()) {
+            val key = "$uid|$pkg"
+            val dq = recentComponentDisables.getOrPut(key) { ArrayDeque() }
+            synchronized(dq) {
+                dq.addLast(now)
+                while (dq.isNotEmpty() && now - dq.first > BATCH_WINDOW_MS) dq.removeFirst()
+                if (dq.size >= BATCH_COMPONENT_THRESHOLD) {
+                    Log.w(TAG, "batch disable detected caller=${caller ?: "uid=$uid"} target=$pkg count=${dq.size}")
+                    return true
+                }
+            }
+        }
+        return false
+    }
     @JvmOverloads
     fun check(cmd: Array<String>?, callerUid: Int = Binder.getCallingUid()) {
         if (cmd == null || cmd.isEmpty()) return
@@ -610,6 +660,31 @@ object CommandGuard {
          * 所以这里看动作 + 敏感设置键；**动词类额外要求点名受保护包** ——
          * 否则会把第三方 Shizuku 应用管理它自己的正常操作也拦掉（真机故障）。
          */
+        /*
+         * 批量禁用组件检测（2026-10）。
+         *
+         * 攻击样本（如「终末神明 Ultra」）的手法：拿到 Shizuku 后先枚举全部应用，
+         * 再对某个安全软件逐个执行 `pm disable <pkg>/<component>`，把它的无障碍、
+         * 保活、开机接收器全部关掉。命令层单条看都不违规（目标不是受保护包），
+         * 但「同一个目标在 10 秒内被禁用 >= 5 个组件」是明确攻击特征。
+         *
+         * 只统计**带组件名**的 disable（pkg/Component）：冰箱/Scene 这类正常应用管理器
+         * 通常只发一条包级 disable-user，不会命中，避免误伤。
+         */
+        if (detectBatchComponentDisable(uid, caller, cmd, full)) {
+            Log.w(TAG, DENY_PREFIX + "batch disable blocked caller=${caller ?: "uid=$uid"} cmd=" + full.take(300))
+            CommandAudit.record("guard", uid, caller, full, "BLOCKED(batch-disable)")
+            BlockedEventNotifier.notify(
+                target = caller ?: "uid=$uid",
+                command = full,
+                uid = uid,
+                caller = caller,
+            )
+            throw SecurityException(
+                DENY_PREFIX + "命令被拦截：检测到批量禁用应用组件（疑似借助 ADB 权限攻击安全软件）",
+            )
+        }
+
         if (CommandPolicy.isSecurityTamper(full, protectedNow)) {
             // 能指名道姓就指（命令里出现了受保护包名）；否则退化成"受保护家族"里的一员 ——
             // 弹窗至少要告诉用户"有人想动你们的安全设置"，而不是抛个没有对象的名词。
@@ -676,4 +751,3 @@ object CommandGuard {
 
 /** user 0：模块与家族应用都只装在主用户下（与 SignatureGuard 一致）。 */
 private const val USER_ID = 0
-
