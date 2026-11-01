@@ -3,6 +3,7 @@ package com.latools.privilege.grant
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import com.latools.privilege.privilege.PrivilegeBackend
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,9 +68,25 @@ class GrantStore(private val context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * 解析缓存：`all()` 原来每次调用都 `JSONArray(raw)` 一遍，并对每条记录做
+     * PackageManager + 签名 SHA-256 校验。应用列表为每个应用调用 3~4 次
+     * `isGranted/isBlocked/grantedApps`，400 个应用就是上千次 JSON 解析与签名计算 ——
+     * 这是授权页/首页“有点卡”的主要来源。
+     *
+     * 缓存放在 companion：调用方经常每次 `new GrantStore(context)`，实例级缓存无效。
+     * raw 字符串同时作为版本号，持久化时同步刷新；同一进程内立即失效。
+     */
     fun all(): List<GrantRecord> {
         val raw = prefs.getString(KEY_GRANTS, null) ?: return emptyList()
-        return runCatching {
+        synchronized(cacheLock) {
+            if (raw == cachedRaw && cachedRecords != null &&
+                SystemClock.elapsedRealtime() - cachedAt < CACHE_TTL_MS
+            ) {
+                return cachedRecords!!
+            }
+        }
+        val records = runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
                 val obj = array.optJSONObject(index) ?: return@mapNotNull null
@@ -88,6 +105,12 @@ class GrantStore(private val context: Context) {
                 record.takeIf(::isCurrentIdentity)
             }
         }.getOrDefault(emptyList())
+        synchronized(cacheLock) {
+            cachedRaw = raw
+            cachedRecords = records
+            cachedAt = SystemClock.elapsedRealtime()
+        }
+        return records
     }
 
     fun find(uid: Int): GrantRecord? = all().firstOrNull { it.uid == uid }
@@ -281,6 +304,10 @@ class GrantStore(private val context: Context) {
 
     fun clear() {
         prefs.edit().remove(KEY_GRANTS).apply()
+        synchronized(cacheLock) {
+            cachedRaw = null
+            cachedRecords = null
+        }
     }
 
     /** Resolve a label for a uid, used when recording a fresh grant. */
@@ -333,7 +360,13 @@ class GrantStore(private val context: Context) {
                 }
             )
         }
-        prefs.edit().putString(KEY_GRANTS, array.toString()).apply()
+        val text = array.toString()
+        prefs.edit().putString(KEY_GRANTS, text).apply()
+        synchronized(cacheLock) {
+            cachedRaw = text
+            cachedRecords = records
+            cachedAt = SystemClock.elapsedRealtime()
+        }
     }
 
     /** Reject restored, stale or UID-reused grants before they reach a caller. */
@@ -371,5 +404,17 @@ class GrantStore(private val context: Context) {
     private companion object {
         const val PREFS = "latools_privilege_grants"
         const val KEY_GRANTS = "grants"
+
+        /** 进程内解析缓存；raw 字符串作为版本号，跨实例共享。 */
+        private val cacheLock = Any()
+        private var cachedRaw: String? = null
+        private var cachedRecords: List<GrantRecord>? = null
+        private var cachedAt = 0L
+
+        /**
+         * 2 秒 TTL：授权撤销要尽快在服务端生效，不能让另一个进程长期读到旧缓存。
+         * 2 秒内 UI 的数百次 isGranted/isBlocked 调用复用同一份解析结果。
+         */
+        private const val CACHE_TTL_MS = 2_000L
     }
 }

@@ -46,7 +46,19 @@ object DeviceOwnerManager {
         }
 
         val command = "dpm set-device-owner ${adminComponent.flattenToString()}"
-        val result = PrivilegeManager.exec(command)
+        val primary = PrivilegeManager.exec(command)
+        /*
+         * 第三方 Shizuku 客户端兜底：模块的 ShizukuBackend 走标准 Shizuku API，
+         * 不依赖本模块是否作为服务端运行。模块自己的后端没连上时（例如用户只装了
+         * 原版 Shizuku 并授权了本模块），仍可以用第三方 Shizuku 执行 dpm。
+         */
+        val result = if (primary.isSuccess) {
+            primary
+        } else {
+            runCatching { ShizukuBackend(privilegeApp).exec(command) }.getOrNull()
+                ?.takeIf { it.isSuccess }
+                ?: primary
+        }
         val output = result.mergedText
 
         // Some OEM builds print nothing on success; trust the real state check.
@@ -138,7 +150,7 @@ object DeviceOwnerManager {
         if (blockers.isEmpty()) {
             blockers += Blocker(
                 "未识别的拒绝原因",
-                "请核对：账户是否全部移除、应用双开与手机分身是否关闭、是否已有设备拥有者，然后重试。"
+                "未匹配到已知原因。原始输出：${output.take(300).ifBlank { "（命令无输出）" }}"
             )
         }
         return blockers

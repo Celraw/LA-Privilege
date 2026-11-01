@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.latools.privilege.ui.screen.install.ActivationLogStore
 import moe.shizuku.manager.adb.AdbKey
 import moe.shizuku.manager.adb.AdbMessage
 import moe.shizuku.manager.adb.AdbProtocol.A_AUTH
@@ -101,8 +102,13 @@ object LocalAdbScanner {
     private const val KEY_PAIRING = "pairing_port"
     private const val KEY_AT = "saved_at"
 
-    /** The ports of 127.0.0.1 that accept a connection right now. */
-    private fun openPorts(deadline: Long): List<Int> {
+    /**
+     * The ports of 127.0.0.1 that accept a connection right now.
+     *
+     * @param skipRange 已经扫过的区间（快路径 30000~50000）。全量兜底时跳过它，
+     *   避免同一批 20k 端口在“快扫 + 全扫”里各扫一遍。
+     */
+    private fun openPorts(deadline: Long, skipRange: IntRange? = null): List<Int> {
         val found = ConcurrentLinkedQueue<Int>()
         val next = AtomicInteger(FIRST_PORT)
         val threads = minOf(SCAN_THREADS, LAST_PORT - FIRST_PORT + 1)
@@ -115,6 +121,7 @@ object LocalAdbScanner {
                     while (System.currentTimeMillis() < deadline) {
                         val port = next.getAndIncrement()
                         if (port > LAST_PORT) break
+                        if (skipRange != null && port in skipRange) continue
                         try {
                             Socket().use { socket ->
                                 socket.connect(InetSocketAddress(HOST, port), CONNECT_TIMEOUT_MS)
@@ -189,18 +196,30 @@ object LocalAdbScanner {
         val budget = maxOf(deadline - System.currentTimeMillis(), minBudgetMs)
         val result = AtomicReference<Int?>(null)
         val latch = CountDownLatch(1)
+        // 所有探测都跑完的计数：没有命中时用它提前返回，不再傻等满 minBudgetMs。
+        val done = CountDownLatch(candidates.size)
         val pool = Executors.newFixedThreadPool(minOf(PROBE_THREADS, candidates.size))
         try {
             candidates.forEach { port ->
                 pool.execute {
-                    if (result.get() != null) return@execute
-                    if (runCatching { probe(port) }.getOrDefault(false)) {
-                        result.compareAndSet(null, port)
-                        latch.countDown()
+                    try {
+                        if (result.get() != null) return@execute
+                        if (runCatching { probe(port) }.getOrDefault(false)) {
+                            result.compareAndSet(null, port)
+                            latch.countDown()
+                        }
+                    } finally {
+                        done.countDown()
                     }
                 }
             }
-            latch.await(budget, TimeUnit.MILLISECONDS)
+            val started = System.currentTimeMillis()
+            val hit = latch.await(budget, TimeUnit.MILLISECONDS)
+            if (!hit) {
+                // 命中回调没来：等所有探测结束（最多剩余预算），避免固定多等 2~3 秒。
+                val remaining = maxOf(1L, budget - (System.currentTimeMillis() - started))
+                done.await(remaining, TimeUnit.MILLISECONDS)
+            }
             return result.get()
         } finally {
             pool.shutdownNow()
@@ -242,6 +261,7 @@ object LocalAdbScanner {
         saved(context, KEY_CONNECT)?.let { (port, _, _) ->
             if (speaksAdb(port)) {
                 Log.i(TAG, "adb connect port from cache: $port (${System.currentTimeMillis() - startedAt}ms)")
+                ActivationLogStore.append("端口", "连接端口缓存命中：$port")
                 save(context, KEY_CONNECT, port)
                 return port
             }
@@ -251,6 +271,7 @@ object LocalAdbScanner {
         for (port in WELL_KNOWN_PORTS) {
             if (speaksAdb(port)) {
                 Log.i(TAG, "adb connect port is $port (well-known)")
+                ActivationLogStore.append("端口", "常见端口命中：$port")
                 save(context, KEY_CONNECT, port)
                 return port
             }
@@ -263,18 +284,21 @@ object LocalAdbScanner {
         val fastPort = probeFirst(fastCandidates, deadline, minBudgetMs = 2_000L) { speaksAdb(it) }
         if (fastPort != null) {
             Log.i(TAG, "adb connect port is $fastPort (random range, ${System.currentTimeMillis() - startedAt}ms)")
+            ActivationLogStore.append("端口", "随机端口段命中连接端口：$fastPort")
             save(context, KEY_CONNECT, fastPort)
             return fastPort
         }
 
-        // ④ 全量兜底
-        val candidates = openPorts(deadline)
+        // ④ 全量兜底（跳过已经扫过的随机端口段，避免重复 20k 次 connect）
+        val candidates = openPorts(deadline, RANDOM_SCAN_FIRST..RANDOM_SCAN_LAST)
         val port = probeFirst(candidates, deadline, minBudgetMs = 2_000L) { speaksAdb(it) }
         if (port != null) {
             Log.i(TAG, "adb connect port is $port (full scan, ${System.currentTimeMillis() - startedAt}ms)")
+            ActivationLogStore.append("端口", "全量扫描命中连接端口：$port")
             save(context, KEY_CONNECT, port)
         } else {
             Log.w(TAG, "adb connect port not found after ${System.currentTimeMillis() - startedAt}ms")
+            ActivationLogStore.append("端口", "未找到连接端口（已扫 ${System.currentTimeMillis() - startedAt}ms）")
         }
         return port
     }
@@ -288,16 +312,33 @@ object LocalAdbScanner {
         saved(context, KEY_PAIRING)?.let { (port, _, fresh) ->
             if (fresh && speaksTls(port, key)) {
                 Log.i(TAG, "wireless debugging pairing port from cache: $port")
+                ActivationLogStore.append("配对", "配对端口缓存命中：$port")
                 return port
             }
         }
 
         val deadline = System.currentTimeMillis() + deadlineMs
-        val candidates = openPorts(deadline)
+
+        /*
+         * 配对端口和连接端口一样，通常落在 30000~50000 的 ephemeral 段。
+         * 原来配对直接全量扫 1..65535，而连接端口有快路径 —— 一次配对要多花
+         * 几百毫秒到两秒，正是“点配对后一直转圈”的主要来源。
+         */
+        val fastCandidates = openPortsRange(RANDOM_SCAN_FIRST, RANDOM_SCAN_LAST, deadline)
+        val fastPort = probeFirst(fastCandidates, deadline, minBudgetMs = 3_000L) { speaksTls(it, key) }
+        if (fastPort != null) {
+            Log.i(TAG, "wireless debugging pairing port is $fastPort (random range)")
+            ActivationLogStore.append("配对", "随机端口段命中配对端口：$fastPort")
+            save(context, KEY_PAIRING, fastPort)
+            return fastPort
+        }
+
+        val candidates = openPorts(deadline, RANDOM_SCAN_FIRST..RANDOM_SCAN_LAST)
         // 配对端口是纯 TLS：不再先做 400ms 的明文 adb 探测
         val port = probeFirst(candidates, deadline, minBudgetMs = 3_000L) { speaksTls(it, key) }
         if (port != null) {
-            Log.i(TAG, "wireless debugging pairing port is $port")
+            Log.i(TAG, "wireless debugging pairing port is $port (full scan)")
+            ActivationLogStore.append("配对", "全量扫描命中配对端口：$port")
             save(context, KEY_PAIRING, port)
         }
         return port

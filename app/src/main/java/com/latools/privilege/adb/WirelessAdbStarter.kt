@@ -28,6 +28,7 @@ import moe.shizuku.manager.adb.AdbMdns
 import moe.shizuku.manager.adb.AdbPairingService
 import moe.shizuku.manager.adb.PreferenceAdbKeyStore
 import moe.shizuku.manager.starter.Starter
+import com.latools.privilege.ui.screen.install.ActivationLogStore
 import rikka.shizuku.Shizuku
 import java.net.ConnectException
 import javax.net.ssl.SSLProtocolException
@@ -77,6 +78,7 @@ object WirelessAdbStarter {
      */
     fun startPairing(context: Context) {
         ShizukuSettings.initialize(context)
+        ActivationLogStore.append("配对", "启动配对服务，等待系统配对码")
 
         // mDNS is how the pairing port is advertised; Android 16+ only allows
         // that with ACCESS_LOCAL_NETWORK, so ask for it before searching.
@@ -87,6 +89,7 @@ object WirelessAdbStarter {
             context.startForegroundService(intent)
         } catch (e: Throwable) {
             Log.e(TAG, "startForegroundService", e)
+            ActivationLogStore.append("配对", "启动配对服务失败：${e.message ?: e.javaClass.simpleName}")
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && e is ForegroundServiceStartNotAllowedException
@@ -113,6 +116,7 @@ object WirelessAdbStarter {
      */
     suspend fun activate(context: Context): Result<String> = withContext(Dispatchers.IO) {
         try {
+            ActivationLogStore.append("激活", "检查配对状态：paired=${isPaired(context)}")
             if (!isPaired(context)) {
                 error(context.getString(R.string.adb_pair_required))
             }
@@ -131,23 +135,29 @@ object WirelessAdbStarter {
             var lastError: Throwable? = null
             var usedPort = 0
             for (attempt in 0 until 2) {
+                ActivationLogStore.append("端口", "第 ${attempt + 1} 次发现连接端口…")
                 val port = discoverConnectPort(context)
                     ?: error(context.getString(R.string.cannot_connect_port))
+                ActivationLogStore.append("端口", "使用 127.0.0.1:$port")
                 Log.i(TAG, "starting the service over $HOST:$port (attempt ${attempt + 1})")
                 try {
                     output = startAdb(port)
                     usedPort = port
                     lastError = null
+                    ActivationLogStore.append("启动", "service starter 已返回（${output.take(300)}）")
                     break
                 } catch (t: Throwable) {
                     lastError = t
+                    ActivationLogStore.append("错误", "端口 $port 启动失败：${t.message ?: t.javaClass.simpleName}")
                     Log.w(TAG, "startAdb failed on port $port, retry", t)
                     LocalAdbScanner.clearCache(context)
                 }
             }
             if (lastError != null) throw lastError
             // StarterActivity reports success only when the binder is here.
+            ActivationLogStore.append("等待", "等待 Shizuku binder…")
             awaitService()
+            ActivationLogStore.append("等待", "服务端已就绪")
 
             /*
              * Shevery 通道铺路：此刻我们手里有一次 adb shell，
@@ -159,13 +169,18 @@ object WirelessAdbStarter {
                     usedPort,
                     "pm grant " + context.packageName + " android.permission.WRITE_SECURE_SETTINGS",
                 )
-            }.onFailure { Log.w(TAG, "self-grant failed: " + it.message) }
+                ActivationLogStore.append("授权", "已尝试授予 WRITE_SECURE_SETTINGS")
+            }.onFailure {
+                Log.w(TAG, "self-grant failed: " + it.message)
+                ActivationLogStore.append("授权", "授予 WRITE_SECURE_SETTINGS 失败：${it.message.orEmpty()}")
+            }
 
             Result.success(
                 output.ifBlank { context.getString(R.string.notification_adb_pairing_succeed_text) }
             )
         } catch (t: Throwable) {
             Log.w(TAG, "activate failed", t)
+            ActivationLogStore.append("失败", t.message ?: t.javaClass.simpleName)
 
             // Shizuku maps this to "go through the pairing step first" and leaves
             // the user to find the pair button. Do it here instead: start the
@@ -174,6 +189,7 @@ object WirelessAdbStarter {
             //
             // 配对通知已经弹出，所以这不再是"失败"：界面若显示红色失败、同时旁边
             // 又冒出配对通知，用户会以为两边互相矛盾。返回成功文案更容易理解。
+            ActivationLogStore.append("配对", "转入配对流程，请查看通知并输入配对码")
             startPairing(context)
 
             Result.success(context.getString(R.string.adb_pairing_searching))
@@ -220,7 +236,10 @@ object WirelessAdbStarter {
                 close()
             }
         }
-        return output.toString()
+        return output.toString().also { text ->
+            val trimmed = text.trim()
+            if (trimmed.isNotEmpty()) ActivationLogStore.append("adb", trimmed.takeLast(2_000))
+        }
     }
 
     /**
@@ -261,24 +280,43 @@ object WirelessAdbStarter {
     private suspend fun discoverConnectPort(context: Context): Int? = coroutineScope {
         val scanner = async { LocalAdbScanner.findConnectPort(context, DISCOVERY_TIMEOUT_MS) }
         val mdns = if (LocalNetworkPermissionActivity.isGranted(context)) {
+            ActivationLogStore.append("发现", "mDNS 与本地回环扫描并行")
             async { awaitConnectPort(context) }
         } else {
+            ActivationLogStore.append("发现", "未授权本地网络，跳过 mDNS，直接扫描回环端口")
             Log.i(TAG, "ACCESS_LOCAL_NETWORK not granted, skipping mDNS")
             null
         }
-        try {
+        val port = try {
             if (mdns == null) {
                 scanner.await()
             } else {
-                select {
+                /*
+                 * 竞速只接受**非空结果**。
+                 *
+                 * 之前 `select { mdns.onAwait { it }; scanner.onAwait { it } }` 在 mDNS
+                 * 先超时返回 null 时会立刻返回 null 并取消扫描 —— 明明本地扫描可能
+                 * 已经找到端口，激活却直接失败去走配对流程。
+                 * 现在：先取第一个非空结果；若先到的是 null，就继续等另一个。
+                 */
+                val first = select<Int?> {
                     mdns.onAwait { it }
                     scanner.onAwait { it }
+                }
+                if (first != null) {
+                    first
+                } else if (mdns.isCompleted) {
+                    scanner.await()
+                } else {
+                    mdns.await()
                 }
             }
         } finally {
             mdns?.cancel()
             scanner.cancel()
         }
+        ActivationLogStore.append("发现", if (port != null) "找到连接端口：$port" else "没有找到连接端口")
+        port
     }
 
     /** `AdbDialogFragment`: wait for the `_adb-tls-connect` service over mDNS. */

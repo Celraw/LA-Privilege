@@ -2,8 +2,6 @@ package com.latools.privilege.ui.component
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -44,22 +42,23 @@ fun AppIconImage(
     val iconKey = IconKey(applicationInfo.uid, applicationInfo.packageName, applicationInfo.sourceDir)
 
     Box(modifier = modifier) {
-        val initiallyCached = remember(iconKey) {
-            AppIconCache.getCached(applicationInfo, targetSizePx) != null
-        }
-
         var appBitmap by remember(iconKey) {
             mutableStateOf(AppIconCache.getCached(applicationInfo, targetSizePx))
         }
 
-        if (!initiallyCached) {
+        if (appBitmap == null) {
             LaunchedEffect(iconKey) {
                 appBitmap = AppIconCache.loadIcon(context, applicationInfo, targetSizePx)
             }
         }
 
+        /*
+         * 列表滚动时每个新出现的图标都做一次 150ms Crossfade，会在快速滑动时
+         * 同时跑十几个动画 —— 这正是“滑动掉帧”的常见来源。
+         * 图标加载本身已经在 IO 线程且命中 LRU，直接显示即可，不再做淡入。
+         */
         val icon = appBitmap
-        if (initiallyCached && icon != null) {
+        if (icon != null) {
             val imageBitmap = remember(icon) { icon.asImageBitmap() }
             Image(
                 bitmap = imageBitmap,
@@ -67,22 +66,7 @@ fun AppIconImage(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Crossfade(
-                targetState = icon,
-                animationSpec = tween(durationMillis = 150),
-                label = "IconFade"
-            ) { bitmap ->
-                if (bitmap != null) {
-                    val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-                    Image(
-                        bitmap = imageBitmap,
-                        contentDescription = label,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    PlaceHolderBox(Modifier.fillMaxSize())
-                }
-            }
+            PlaceHolderBox(Modifier.fillMaxSize())
         }
     }
 }
