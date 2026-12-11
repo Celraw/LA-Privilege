@@ -110,16 +110,3 @@ cd manager
 （参见 `manager/sign.example.properties`）。
 
 可用 `-PLATOOLS_NAME=` 与 `-PLATOOLS_PACKAGE_NAME=` 覆盖应用名与包名。
-
----
-
-## 已移除的 Root 能力对照
-
-| 原功能 | 现状 |
-| --- | --- |
-| Superuser 授权列表、su 日志 | 移除；改为「授权管理」（本模块对外的授权） |
-| App Profile（SELinux / uid / gid / capability） | 移除；应用隔离不再由本应用控制 |
-| 内核刷写（boot 镜像 patch、LKM、KMI） | 移除 |
-| 内核模块（overlay 挂载） | 替换为 AxManager 免 Root 插件 |
-| ksud 命令通道 | 替换为 Shizuku UserService / Dhizuku 远程进程 |
-| ksud HTTP WebUI 服务 | 替换为单页 `webroot/index.html` 内嵌加载 |
